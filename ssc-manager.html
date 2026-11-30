@@ -1932,7 +1932,9 @@ async function rfSetField(id,k,v){
   await saveReferral(R=>{ const a=R.referrers.find(y=>y.id===id); a[k]=v; rfLog(R,k==='payable'?(v?'支払対象にした':'支払対象から外した'):'承認日を変更',`${a.name}${k==='approvedAt'?' '+v:''}`); },'保存しました'); render();
 }
 // サポートメンバー専用リンク：開くと本人の紹介一覧だけが見える（ログイン不要・閲覧のみ）
-const rfLinkUrl = t => location.origin+location.pathname+'?s='+t+(DEMO?'&demo':'');
+// パソコンのファイルから開いていても、送るリンクは本番のURLにする
+const RF_LINK_BASE = 'https://youmoreceo-s-project.vercel.app/ssc-manager.html';
+const rfLinkUrl = t => (location.protocol==='file:'&&!DEMO?RF_LINK_BASE:location.origin+location.pathname)+'?s='+t+(DEMO?'&demo':'');
 function rfLinkCard(r){
   return `<div class="card" style="margin-top:14px"><h3>本人用の確認リンク</h3>
     <p class="hint">このリンクを本人にLINEで送ると、ログインなしで「自分が紹介した人の一覧・今月の人数と報酬見込み・月別の報酬と支払状況」だけが見られます。見るだけで、変更はできません。</p>
