@@ -2314,7 +2314,7 @@ function openModal(type, data){
     <div class="modal-body">
       <div style="background:rgba(99,102,241,0.06);border:1px dashed var(--accent);border-radius:8px;padding:12px;margin-bottom:16px">
         <div style="font-size:12px;font-weight:600;color:var(--accent);margin-bottom:8px">🎙️ 議事録・メモから自動入力</div>
-        <textarea id="f-appo-transcript" rows="4" placeholder="アポ前後のメモ・議事録・会話録をここに貼り付けると、氏名・役職・事業内容・地域・備考を自動で入力します..." style="width:100%;font-size:12px;resize:vertical;border:1px solid var(--border);border-radius:6px;padding:8px;background:var(--bg);color:var(--text);box-sizing:border-box"></textarea>
+        <textarea id="f-appo-transcript" rows="4" placeholder="テキストを貼り付け、またはファイル（.txt/.md）をここにドラッグ＆ドロップ..." style="width:100%;font-size:12px;resize:vertical;border:1px solid var(--border);border-radius:6px;padding:8px;background:var(--bg);color:var(--text);box-sizing:border-box"></textarea>
         <div style="display:flex;align-items:center;gap:8px;margin-top:8px">
           <button class="btn btn-primary" id="appo-extract-btn" onclick="extractAppoFromTranscript()" style="font-size:12px;padding:6px 14px">✨ AIで読み取る</button>
           <span id="appo-extract-status" style="font-size:12px;color:var(--text3)"></span>
@@ -2405,6 +2405,7 @@ function openModal(type, data){
       </div>
     </div>
     <div class="modal-footer"><button class="btn" onclick="closeModal()">キャンセル</button><button id="appo-save-btn" class="btn btn-primary" onclick="saveAppointment()">保存</button></div>`);
+  enableFileDrop('f-appo-transcript');
   }
 
   else if(type==='monthgoal'){
@@ -2538,6 +2539,24 @@ function showModal(html){
 }
 function closeModal(){ document.getElementById('modal-container').innerHTML=''; editingId=null; }
 function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+// テキストエリアにドラッグ＆ドロップでファイル読み込みを有効化
+function enableFileDrop(textareaId){
+  const el = document.getElementById(textareaId);
+  if(!el) return;
+  el.addEventListener('dragover', e=>{ e.preventDefault(); el.style.borderColor='var(--accent)'; el.style.background='rgba(99,102,241,0.07)'; });
+  el.addEventListener('dragleave', ()=>{ el.style.borderColor=''; el.style.background=''; });
+  el.addEventListener('drop', e=>{
+    e.preventDefault();
+    el.style.borderColor=''; el.style.background='';
+    const file = e.dataTransfer.files[0];
+    if(!file) return;
+    if(!file.name.match(/\.(txt|md|srt|vtt)$/i)) return alert('対応ファイル: .txt .md .srt .vtt');
+    const reader = new FileReader();
+    reader.onload = ev => { el.value = ev.target.result; el.dispatchEvent(new Event('input')); };
+    reader.readAsText(file, 'UTF-8');
+  });
+}
 
 // ===== SAVES =====
 async function upsertAutoSale(saleId, customerId, customerName, date, amount, service){
@@ -3803,7 +3822,7 @@ function openTranscriptModal(){
       </div>
       <div>
         <label class="form-label">ボイス議事録を貼り付け</label>
-        <textarea id="tr-text" class="form-control" rows="10" placeholder="議事録のテキストをここに貼り付けてください..."></textarea>
+        <textarea id="tr-text" class="form-control" rows="10" placeholder="テキストを貼り付け、またはファイル（.txt/.md）をここにドラッグ＆ドロップ..."></textarea>
       </div>
       <div id="tr-status" style="font-size:13px;color:var(--text3)"></div>
     </div>
@@ -3812,6 +3831,7 @@ function openTranscriptModal(){
       <button class="btn btn-primary" id="tr-btn" onclick="processTranscript()">✨ AIで解析して保存</button>
     </div>
   `);
+  enableFileDrop('tr-text');
 }
 
 async function processTranscript(){
