@@ -642,7 +642,7 @@ function viewSupport(r){
     <tbody>${mine.length?mine.map(c=>`<tr><td><span class="nm">${esc(c.name)}</span></td><td>${state(c)}</td><td class="num">${fmtDate(c.startDate)}</td><td class="num">${fmtDate(c.endDate)}</td></tr>`).join(''):'<tr><td colspan="4" style="text-align:center;color:var(--faint);padding:18px">まだいません</td></tr>'}</tbody></table></div></div>
   <div class="card" style="margin-top:14px"><h3>月別の報酬</h3><div class="tbl-wrap" style="margin-top:10px;border:0"><table><thead><tr><th>月</th><th class="r">在籍</th><th class="r">報酬</th><th>支払状況</th></tr></thead>
     <tbody>${hist.length?hist.map(({m,R,a})=>`<tr><td class="num">${mLabel(m)}</td><td class="r num">${a.count}人</td><td class="r num">${yen(R.confirmed&&!a.included?0:a.fee)}</td><td>${!R.confirmed?'<span class="badge b-blue">集計中</span>':!a.included?'—':a.paid==='支払済み'?'<span class="badge b-on">支払済み</span>':'<span class="badge b-pause">支払予定</span>'}</td></tr>`).join(''):'<tr><td colspan="4" style="text-align:center;color:var(--faint);padding:18px">まだありません</td></tr>'}</tbody></table></div></div>
-  <div class="card" style="margin-top:14px"><h3>報酬のルール</h3><p class="hint">紹介した人のうち、在籍している人（契約中で休止していない人）を毎月の月末時点で数えます。入会した月の次の月から数えます。<br>5人までは0円。6人になると1人目から対象で、1〜10人目は1人¥5,000、11〜15人目は¥7,500、16人目からは¥10,000（毎月）。<br>月が締まると金額が確定し、「支払予定」→「支払済み」に変わります。</p></div>`;
+  <div class="card" style="margin-top:14px"><h3>報酬のルール</h3><p class="hint">紹介した人のうち、その月に決済がある人（入会した月の次の月から、退会した月まで。休止中の月は除く）を数えます。<br>5人までは0円。6人になると1人目から対象で、1〜10人目は1人¥5,000、11〜15人目は¥7,500、16人目からは¥10,000（毎月）。<br>月が締まると金額が確定し、「支払予定」→「支払済み」に変わります。</p></div>`;
 }
 
 function showLogin(){ document.getElementById('app').style.display='none'; document.getElementById('login').style.display='flex'; }
@@ -1705,19 +1705,19 @@ const rfNorm = s => String(s||'').replace(/[\s　]/g,'');
 // 運営本人の紹介は紹介FEEの対象外（紹介者欄の名前はそのまま残す）
 const RF_OPERATORS=['岡部真','真','石田雄太','雄太'];
 const rfIsOperator = name => RF_OPERATORS.includes(rfNorm(name));
-// 計算基準日：'end'＝月末、数字＝その日（その月に無い日は月末）。按分はせず、この日に在籍しているかだけを見る
+// 計算基準日：'end'＝月末、数字＝その日（その月に無い日は月末）。この日を過ぎるとその月を確定できる（人数は決済の有無で数える）
 function rfBaseDate(ym,baseDay){
   const [y,m]=ym.split('-').map(Number), last=new Date(y,m,0).getDate();
   const d=(!baseDay||baseDay==='end')?last:Math.min(Number(baseDay),last);
   return ym+'-'+String(d).padStart(2,'0');
 }
-// 在籍＝契約開始済み・未退会・休止していない。noSales（0期生など）は売上がないので対象外
-// 引き落としが入会した月の次の月からなので、紹介人数も次の月から数える
+// 数える人＝その月に決済がある人（入会した月の次の月から、退会した月まで。休止の月は除く）
+// 月の途中で退会しても、その月の1日に決済があるので数える。noSales（0期生など）は売上がないので対象外
 function rfEnrolled(c,ym,base,cur){
-  if(c.kind==='lead' || c.noSales || !c.startDate || c.startDate>base || c.startDate.slice(0,7)>=ym) return false;
-  if(c.endDate && c.endDate<base) return false;
+  if(c.kind==='lead' || c.noSales || !c.startDate || c.startDate.slice(0,7)>=ym) return false;
+  if(c.endDate && c.endDate.slice(0,7)<ym) return false;
   if(isPaused(c,ym)) return false;
-  if(ym>=cur) return c.status==='契約中'; // 当月は最新のステータスに連動
+  if(ym>=cur) return c.status==='契約中' || (c.status==='契約終了' && !!c.endDate); // 当月は最新のステータスに連動（今月退会した人は数える）
   return !(c.status==='契約終了' && !c.endDate);
 }
 function rfComputeMonth(ym,{customers,referrers,baseDay,cur}){
@@ -1852,8 +1852,8 @@ function viewReferral(){
   </table></div>
   <div class="cards">${rows.map(x=>`<div class="mcard" onclick="rfOpen('${x.referrerId}')"><div class="top"><b>${esc(x.name)}</b>${rfBadge(x)}</div><div class="meta">在籍 ${x.count}人 ・ ${x.approved?'承認済み':'未承認'}${rfIsSupport(x.name)?' ・ サポートメンバー':''}</div><div class="foot"><b class="num">${yen(x.fee)}</b><span>${paidCell(x)}</span></div></div>`).join('')}</div>
   <div class="card" style="margin-top:14px"><h3>計算ルール</h3>
-    <p class="hint">1〜5人は0円／6人に達すると1人目から10人目まで各¥5,000／11〜15人目は各¥7,500／16人目以降は各¥10,000（毎月）。在籍＝契約中で休止していない生徒（入会した月の次の月から数えます）。売上に含めない生徒（0期生など）は数えません。運営（岡部・石田）の紹介は対象外です。</p>
-    <div class="fl" style="margin-top:12px;max-width:260px"><label>計算基準日</label><select class="inp" ${admin?'':'disabled'} onchange="rfSetBaseDay(this.value)">${[['end','毎月 月末'],...Array.from({length:28},(_,i)=>[String(i+1),`毎月 ${i+1}日`])].map(([v,l])=>`<option value="${v}" ${String(S.referral.baseDay||'end')===v?'selected':''}>${l}</option>`).join('')}</select><div class="hint">この日に在籍しているかで人数を数えます（日割りはしません）。確定済みの月には影響しません。</div></div>
+    <p class="hint">1〜5人は0円／6人に達すると1人目から10人目まで各¥5,000／11〜15人目は各¥7,500／16人目以降は各¥10,000（毎月）。数えるのは、その月に決済がある生徒（入会した月の次の月から退会した月まで。休止の月は除く。月の途中で退会しても、その月は数えます）。売上に含めない生徒（0期生など）は数えません。運営（岡部・石田）の紹介は対象外です。</p>
+    <div class="fl" style="margin-top:12px;max-width:260px"><label>計算基準日</label><select class="inp" ${admin?'':'disabled'} onchange="rfSetBaseDay(this.value)">${[['end','毎月 月末'],...Array.from({length:28},(_,i)=>[String(i+1),`毎月 ${i+1}日`])].map(([v,l])=>`<option value="${v}" ${String(S.referral.baseDay||'end')===v?'selected':''}>${l}</option>`).join('')}</select><div class="hint">この日になると、その月の紹介FEEを確定できます（人数はその月に決済があるかで数えます）。確定済みの月には影響しません。</div></div>
     ${(S.referral.log||[]).length?`<details style="margin-top:12px"><summary class="hint" style="cursor:pointer">操作履歴</summary><div class="hint">${S.referral.log.slice(0,50).map(l=>`${esc(fmtDT(l.at))} ${esc(l.by)}：${esc(l.action)} ${esc(l.detail||'')}`).join('<br>')}</div></details>`:''}
   </div>`;
 }
@@ -2275,7 +2275,7 @@ let D=null; // 編集中の下書き
 function newRecord(kind){
   const M=S.master, k=M.cohorts[M.cohorts.length-1];
   if(kind==='lead') return {kind:'lead',stage:'',orientDate:'',checks:{},clubs:[],pauses:[]};
-  return {kind:'student',status:'契約中',cohort:k?.id||'',startDate:(k?.start && k.start>=todayStr())?k.start:todayStr(),
+  return {kind:'student',status:'契約中',cohort:k?.id||'',startDate:todayStr(), // 契約した日。引き落としは次の月の1日から
     plan:defaultPlan(k?.id),
     payMethod:'クレジットカード',checks:{},clubs:[],pauses:[]};
 }
