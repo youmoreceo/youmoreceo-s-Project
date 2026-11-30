@@ -49,6 +49,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 
 /* Shell */
 .app{display:none;min-height:100%}
+.sp-wrap{max-width:860px;margin:0 auto;padding:28px 16px 48px}
+.sp-head{display:flex;align-items:center;gap:12px;margin-bottom:18px}.sp-head h2{font-size:20px;color:var(--heading)}
 .side{position:fixed;inset:0 auto 0 0;width:220px;background:var(--nav);color:var(--nav-ink);display:flex;flex-direction:column;padding:20px 12px;z-index:20}
 .side .brand{padding:0 8px 22px}
 .side .brand b{display:block;font-size:14px}
@@ -331,6 +333,7 @@ tr.undecided td:first-child{box-shadow:inset 3px 0 0 var(--amber)}
 const SUPABASE_URL = 'https://lzypyxdkxxmmwuelngxa.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx6eXB5eGRreHhtbXd1ZWxuZ3hhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI3MTU0ODYsImV4cCI6MjA5ODI5MTQ4Nn0.khYK9x0E90wJvz3afxQTB9kDaWzaKml9ob0nJ0gb-1M';
 const DEMO = new URLSearchParams(location.search).has('demo');
+const SUPPORT_TOKEN = new URLSearchParams(location.search).get('s')||'';
 const sb = DEMO ? null : supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 const STATUSES = ['契約中','休止中','契約終了'];
@@ -581,6 +584,7 @@ function resetAuth(){
 }
 const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),ms))]);
 async function init(){
+  if(SUPPORT_TOKEN) return showSupport();
   if(DEMO){ document.getElementById('user-email').textContent='デモモード'; return showApp(); }
   let reset=false; try{ reset=sessionStorage.getItem('ssc_auth_reset'); sessionStorage.removeItem('ssc_auth_reset'); }catch(e){}
   let session=null;
@@ -590,6 +594,57 @@ async function init(){
   if(session) showApp(session.user.email); else showLogin();
   sb.auth.onAuthStateChange((ev,session)=>{ if(ev==='SIGNED_OUT') showLogin(); if(ev==='SIGNED_IN' && document.getElementById('app').style.display!=='block') showApp(session.user.email); });
 }
+// ===================== サポートメンバー本人用の画面（?s=リンクの合言葉） =====================
+// Supabase の ssc_support_view が、その人の分だけを返す（SSC/ssc_support_link.sql）
+async function loadSupport(){
+  if(DEMO){
+    const d=JSON.parse(localStorage.getItem(Store._k)||'null')||demoSeed(), R=d.referral||{};
+    const ref=(R.referrers||[]).find(r=>r.token&&r.token===SUPPORT_TOKEN); if(!ref) return null;
+    const months={}; Object.entries(R.months||{}).forEach(([k,M])=>{ months[k]={...M,rows:M.rows.filter(x=>x.referrerId===ref.id)}; });
+    return {referrer:ref,baseDay:R.baseDay||'end',months,customers:d.customers.filter(c=>c.referrerId===ref.id&&c.kind!=='lead')};
+  }
+  const {data,error}=await withTimeout(sb.rpc('ssc_support_view',{p_token:SUPPORT_TOKEN}),15000);
+  if(error) throw error;
+  return data;
+}
+async function showSupport(){
+  document.title='紹介の状況 | SSC';
+  document.getElementById('login').style.display='none';
+  const box=document.createElement('div'); box.className='sp-wrap'; document.body.prepend(box);
+  box.innerHTML='<div class="card"><p class="hint">読み込み中…</p></div>';
+  try{
+    const d=await loadSupport();
+    if(!d||!d.referrer){ box.innerHTML='<div class="card"><h3>このリンクは使えません</h3><p class="hint">リンクが古くなった可能性があります。運営に新しいリンクをもらってください。</p></div>'; return; }
+    S.customers=d.customers||[]; S.referral={referrers:[d.referrer],months:d.months||{},baseDay:d.baseDay||'end'};
+    box.innerHTML=viewSupport(d.referrer);
+  }catch(e){ box.innerHTML=`<div class="card"><h3>読み込めませんでした</h3><p class="hint">時間をおいて開き直してください。（${esc(e.message||'')}）</p></div>`; }
+}
+function rfNextStep(n){
+  if(n<RF_MIN) return `あと<b>${RF_MIN-n}人</b>で報酬の対象になります（6人になると1人目から対象）`;
+  if(n<=10) return `あと<b>${11-n}人</b>で、11人目から1人¥7,500になります`;
+  if(n<=15) return `あと<b>${16-n}人</b>で、16人目から1人¥10,000になります`;
+  return '16人目からはすべて1人¥10,000です';
+}
+function viewSupport(r){
+  const cur=curYM(), id=r.id, live=rfComputeMonth(cur,rfCtx()).rows[0];
+  const inNow=new Set(live.students.map(s=>s.id)), mine=[...S.customers].sort((a,b)=>(b.startDate||'').localeCompare(a.startDate||''));
+  const state=c=>inNow.has(c.id)?'<span class="badge b-on">在籍</span>':c.status==='契約終了'?'<span class="badge b-end">退会</span>':c.noSales?'<span class="badge b-end">対象外</span>':c.status==='休止中'||isPaused(c,cur)?'<span class="badge b-pause">休止中</span>':(c.status==='契約中'&&c.startDate&&c.startDate.slice(0,7)>=cur)?'<span class="badge b-blue">来月から数えます</span>':'<span class="badge b-end">対象外</span>';
+  const starts=[...mine.map(c=>c.startDate).filter(Boolean).map(d=>addM(d.slice(0,7),1)),...Object.keys(S.referral.months)].sort();
+  const hist=[]; if(starts.length) for(let m=cur;m>=starts[0];m=addM(m,-1)){ const R=rfResult(m), a=R.rows[0]||{count:0,fee:0,paid:''}; hist.push({m,R,a}); }
+  const note=live.fee&&!live.payable?'<div class="s">運営の承認前のため試算です</div>':'';
+  return `<div class="sp-head"><div class="brand-mark">SSC</div><div><h2>${esc(r.name)}さんの紹介状況</h2><p class="hint">${fmtDate(todayStr())} 時点</p></div></div>
+  <div class="grid kpis">
+    <div class="card kpi"><div class="l">今月の在籍紹介人数</div><div class="v">${live.count}<small>人</small></div><div class="s">${rfNextStep(live.count)}</div></div>
+    <div class="card kpi"><div class="l">今月の報酬見込み</div><div class="v num">${yen(live.fee)}</div>${note}</div>
+    <div class="card kpi"><div class="l">紹介した人（累計）</div><div class="v">${mine.length}<small>人</small></div></div>
+  </div>
+  <div class="card" style="margin-top:14px"><h3>紹介した人 <small>${mine.length}人</small></h3><div class="tbl-wrap" style="margin-top:10px;border:0"><table><thead><tr><th>氏名</th><th>状態</th><th>入会日</th><th>退会日</th></tr></thead>
+    <tbody>${mine.length?mine.map(c=>`<tr><td><span class="nm">${esc(c.name)}</span></td><td>${state(c)}</td><td class="num">${fmtDate(c.startDate)}</td><td class="num">${fmtDate(c.endDate)}</td></tr>`).join(''):'<tr><td colspan="4" style="text-align:center;color:var(--faint);padding:18px">まだいません</td></tr>'}</tbody></table></div></div>
+  <div class="card" style="margin-top:14px"><h3>月別の報酬</h3><div class="tbl-wrap" style="margin-top:10px;border:0"><table><thead><tr><th>月</th><th class="r">在籍</th><th class="r">報酬</th><th>支払状況</th></tr></thead>
+    <tbody>${hist.length?hist.map(({m,R,a})=>`<tr><td class="num">${mLabel(m)}</td><td class="r num">${a.count}人</td><td class="r num">${yen(R.confirmed&&!a.included?0:a.fee)}</td><td>${!R.confirmed?'<span class="badge b-blue">集計中</span>':!a.included?'—':a.paid==='支払済み'?'<span class="badge b-on">支払済み</span>':'<span class="badge b-pause">支払予定</span>'}</td></tr>`).join(''):'<tr><td colspan="4" style="text-align:center;color:var(--faint);padding:18px">まだありません</td></tr>'}</tbody></table></div></div>
+  <div class="card" style="margin-top:14px"><h3>報酬のルール</h3><p class="hint">紹介した人のうち、在籍している人（契約中で休止していない人）を毎月の月末時点で数えます。入会した月の次の月から数えます。<br>5人までは0円。6人になると1人目から対象で、1〜10人目は1人¥5,000、11〜15人目は¥7,500、16人目からは¥10,000（毎月）。<br>月が締まると金額が確定し、「支払予定」→「支払済み」に変わります。</p></div>`;
+}
+
 function showLogin(){ document.getElementById('app').style.display='none'; document.getElementById('login').style.display='flex'; }
 // 管理者かどうか（表示の切り替え用。実際の制限は Supabase 側の RLS で行う）
 async function loadAdmin(){
@@ -1657,8 +1712,9 @@ function rfBaseDate(ym,baseDay){
   return ym+'-'+String(d).padStart(2,'0');
 }
 // 在籍＝契約開始済み・未退会・休止していない。noSales（0期生など）は売上がないので対象外
+// 引き落としが入会した月の次の月からなので、紹介人数も次の月から数える
 function rfEnrolled(c,ym,base,cur){
-  if(c.kind==='lead' || c.noSales || !c.startDate || c.startDate>base) return false;
+  if(c.kind==='lead' || c.noSales || !c.startDate || c.startDate>base || c.startDate.slice(0,7)>=ym) return false;
   if(c.endDate && c.endDate<base) return false;
   if(isPaused(c,ym)) return false;
   if(ym>=cur) return c.status==='契約中'; // 当月は最新のステータスに連動
@@ -1796,7 +1852,7 @@ function viewReferral(){
   </table></div>
   <div class="cards">${rows.map(x=>`<div class="mcard" onclick="rfOpen('${x.referrerId}')"><div class="top"><b>${esc(x.name)}</b>${rfBadge(x)}</div><div class="meta">在籍 ${x.count}人 ・ ${x.approved?'承認済み':'未承認'}${rfIsSupport(x.name)?' ・ サポートメンバー':''}</div><div class="foot"><b class="num">${yen(x.fee)}</b><span>${paidCell(x)}</span></div></div>`).join('')}</div>
   <div class="card" style="margin-top:14px"><h3>計算ルール</h3>
-    <p class="hint">1〜5人は0円／6人に達すると1人目から10人目まで各¥5,000／11〜15人目は各¥7,500／16人目以降は各¥10,000（毎月）。在籍＝契約中で休止していない生徒。売上に含めない生徒（0期生など）は数えません。運営（岡部・石田）の紹介は対象外です。</p>
+    <p class="hint">1〜5人は0円／6人に達すると1人目から10人目まで各¥5,000／11〜15人目は各¥7,500／16人目以降は各¥10,000（毎月）。在籍＝契約中で休止していない生徒（入会した月の次の月から数えます）。売上に含めない生徒（0期生など）は数えません。運営（岡部・石田）の紹介は対象外です。</p>
     <div class="fl" style="margin-top:12px;max-width:260px"><label>計算基準日</label><select class="inp" ${admin?'':'disabled'} onchange="rfSetBaseDay(this.value)">${[['end','毎月 月末'],...Array.from({length:28},(_,i)=>[String(i+1),`毎月 ${i+1}日`])].map(([v,l])=>`<option value="${v}" ${String(S.referral.baseDay||'end')===v?'selected':''}>${l}</option>`).join('')}</select><div class="hint">この日に在籍しているかで人数を数えます（日割りはしません）。確定済みの月には影響しません。</div></div>
     ${(S.referral.log||[]).length?`<details style="margin-top:12px"><summary class="hint" style="cursor:pointer">操作履歴</summary><div class="hint">${S.referral.log.slice(0,50).map(l=>`${esc(fmtDT(l.at))} ${esc(l.by)}：${esc(l.action)} ${esc(l.detail||'')}`).join('<br>')}</div></details>`:''}
   </div>`;
@@ -1807,7 +1863,7 @@ function viewRfDetail(id){
   const mine=S.customers.filter(c=>c.referrerId===id);
   const studs=mine.filter(c=>c.kind!=='lead'), left=studs.filter(c=>c.status==='契約終了');
   const inNow=new Set(live.students.map(s=>s.id));
-  const state=c=>c.kind==='lead'?'<span class="badge b-blue">見込み</span>':inNow.has(c.id)?'<span class="badge b-on">在籍</span>':c.status==='契約終了'?'<span class="badge b-end">退会</span>':c.noSales?'<span class="badge b-end">対象外（売上なし）</span>':c.status==='休止中'?'<span class="badge b-pause">休止中</span>':'<span class="badge b-end">対象外</span>';
+  const state=c=>c.kind==='lead'?'<span class="badge b-blue">見込み</span>':inNow.has(c.id)?'<span class="badge b-on">在籍</span>':(c.status==='契約中'&&!c.noSales&&c.startDate&&c.startDate.slice(0,7)>=cur)?'<span class="badge b-blue">来月から数える</span>':inNow.has(c.id)?'<span class="badge b-on">在籍</span>':c.status==='契約終了'?'<span class="badge b-end">退会</span>':c.noSales?'<span class="badge b-end">対象外（売上なし）</span>':c.status==='休止中'?'<span class="badge b-pause">休止中</span>':'<span class="badge b-end">対象外</span>';
   const starts=[...studs.map(c=>c.startDate).filter(Boolean).map(d=>d.slice(0,7)),...Object.keys(S.referral.months).filter(m=>S.referral.months[m].rows.some(a=>a.referrerId===id))].sort();
   const hist=[]; if(starts.length) for(let m=cur;m>=starts[0];m=addM(m,-1)){ const R=rfResult(m), a=R.rows.find(y=>y.referrerId===id)||{count:0,fee:0,paid:''}; hist.push({m,R,a}); }
   const dis=admin?'':'disabled';
@@ -1827,6 +1883,7 @@ function viewRfDetail(id){
       <label class="cbox ${r.approved&&r.payable!==false?'on':''}" style="margin-top:10px"><input type="checkbox" ${r.approved&&r.payable!==false?'checked':''} ${admin&&r.approved?'':'disabled'} onchange="rfSetField('${id}','payable',this.checked)"> 報酬支払対象</label>
       <p class="hint">未承認でも試算は見られますが、支払予定の総額には入りません。</p></div>
   </div>
+  ${admin?rfLinkCard(r):''}
   <div class="card" style="margin-top:14px"><h3>紹介した生徒 <small>${mine.length}人</small></h3><div class="tbl-wrap" style="margin-top:10px"><table><thead><tr><th>氏名</th><th>状態</th><th>入会日</th><th>退会日</th><th class="r">月額料金</th></tr></thead>
     <tbody>${mine.length?mine.map(c=>`<tr class="row" onclick="openCustomer('${c.id}')"><td><span class="nm">${esc(c.name)}</span></td><td>${state(c)}</td><td class="num">${fmtDate(c.startDate)}</td><td class="num">${fmtDate(c.endDate)}</td><td class="r num">${c.kind==='lead'?'—':yen(monthlyFee(c))}</td></tr>`).join(''):'<tr><td colspan="5" style="text-align:center;color:var(--faint);padding:18px">まだいません</td></tr>'}</tbody></table></div>
     <p class="hint">紹介者は各生徒の編集画面で変更します。</p></div>
@@ -1874,6 +1931,27 @@ async function rfSetApproved(id,on){
 async function rfSetField(id,k,v){
   await saveReferral(R=>{ const a=R.referrers.find(y=>y.id===id); a[k]=v; rfLog(R,k==='payable'?(v?'支払対象にした':'支払対象から外した'):'承認日を変更',`${a.name}${k==='approvedAt'?' '+v:''}`); },'保存しました'); render();
 }
+// サポートメンバー専用リンク：開くと本人の紹介一覧だけが見える（ログイン不要・閲覧のみ）
+const rfLinkUrl = t => location.origin+location.pathname+'?s='+t+(DEMO?'&demo':'');
+function rfLinkCard(r){
+  return `<div class="card" style="margin-top:14px"><h3>本人用の確認リンク</h3>
+    <p class="hint">このリンクを本人にLINEで送ると、ログインなしで「自分が紹介した人の一覧・今月の人数と報酬見込み・月別の報酬と支払状況」だけが見られます。見るだけで、変更はできません。</p>
+    ${r.token?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><input class="inp" readonly value="${esc(rfLinkUrl(r.token))}" style="flex:1;min-width:220px" onclick="this.select()"><button class="btn primary" onclick="rfCopyLink('${r.id}')">コピー</button><button class="btn" onclick="window.open(rfLinkUrl(rfById('${r.id}').token),'_blank')">開いて確認</button><button class="btn danger" onclick="rfMakeLink('${r.id}',true)">作り直す</button></div>
+    <p class="hint" style="margin-top:6px">「作り直す」と前のリンクは使えなくなります（他の人に転送されたときなど）。</p>`
+    :`<button class="btn primary" style="margin-top:10px" onclick="rfMakeLink('${r.id}',false)">リンクを作る</button>`}</div>`;
+}
+function rfToken(){ const a=new Uint8Array(16); crypto.getRandomValues(a); return Array.from(a,b=>b.toString(16).padStart(2,'0')).join(''); }
+async function rfMakeLink(id,renew){
+  const r=rfById(id);
+  if(renew && !confirm(`${r.name}さんのリンクを作り直しますか？\n今のリンクは使えなくなります。新しいリンクを本人に送り直してください。`)) return;
+  const t=rfToken();
+  if(await saveReferral(R=>{ const a=R.referrers.find(y=>y.id===id); a.token=t; rfLog(R,renew?'確認リンクを作り直し':'確認リンクを作成',a.name); },'リンクを作りました')) render();
+}
+async function rfCopyLink(id){
+  const u=rfLinkUrl(rfById(id).token);
+  try{ await navigator.clipboard.writeText(u); toast('リンクをコピーしました'); }catch(e){ prompt('このリンクをコピーしてください',u); }
+}
+
 async function rfSetBaseDay(v){
   await saveReferral(R=>{ R.baseDay=v==='end'?'end':Number(v); rfLog(R,'計算基準日を変更',v==='end'?'月末':v+'日'); },'保存しました'); render();
 }
