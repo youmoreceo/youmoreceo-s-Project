@@ -2038,14 +2038,14 @@ function generateScheduleLink(id) {
   <div class="modal-body">
     <p style="font-size:13px;color:var(--text2);margin-bottom:18px">${esc(c.name)} さん用のリンクを発行します。</p>
     <div class="form-group">
-      <label>スケジュールする回数</label>
-      <input type="number" id="sl-count" value="${months}" min="1" max="24" style="width:120px">
-      <span style="font-size:12px;color:var(--text3);margin-left:8px">回</span>
+      <label>何回目からスタートするか</label>
+      <input type="number" id="sl-startnum" value="1" min="1" max="24" style="width:120px" oninput="updateSlCount()">
+      <span style="font-size:12px;color:var(--text3);margin-left:8px">回目から</span>
     </div>
     <div class="form-group">
-      <label>何回目からスタートするか</label>
-      <input type="number" id="sl-startnum" value="1" min="1" max="24" style="width:120px">
-      <span style="font-size:12px;color:var(--text3);margin-left:8px">回目から</span>
+      <label>何回目まで入れるか <span style="font-size:11px;font-weight:400;color:var(--text3)" id="sl-count-hint">（第1回〜第${months}回 = ${months}回分）</span></label>
+      <input type="number" id="sl-endnum" value="${months}" min="1" max="48" style="width:120px" oninput="updateSlCount()">
+      <span style="font-size:12px;color:var(--text3);margin-left:8px">回目まで</span>
     </div>
     <div class="form-group">
       <label>第1候補の開始タイミング</label>
@@ -2067,13 +2067,23 @@ function generateScheduleLink(id) {
   document.getElementById('sl-frommode').addEventListener('change', function() {
     document.getElementById('sl-custom-date-wrap').style.display = this.value === 'custom' ? 'block' : 'none';
   });
+  updateSlCount();
+}
+
+function updateSlCount() {
+  const s = parseInt(document.getElementById('sl-startnum')?.value, 10) || 1;
+  const e = parseInt(document.getElementById('sl-endnum')?.value, 10) || s;
+  const n = Math.max(0, e - s + 1);
+  const hint = document.getElementById('sl-count-hint');
+  if (hint) hint.textContent = `（第${s}回〜第${e}回 = ${n}回分）`;
 }
 
 async function doGenerateScheduleLink(id) {
   const c = db.customers.find(x => x.id === id);
   if (!c) return;
-  const count = parseInt(document.getElementById('sl-count').value, 10) || 3;
   const startNum = parseInt(document.getElementById('sl-startnum').value, 10) || 1;
+  const endNum = parseInt(document.getElementById('sl-endnum').value, 10) || startNum;
+  const count = Math.max(1, endNum - startNum + 1);
   const fromMode = document.getElementById('sl-frommode').value;
   const customDate = document.getElementById('sl-custom-date')?.value || '';
 
@@ -2101,7 +2111,7 @@ async function doGenerateScheduleLink(id) {
   closeModal();
   showModal(`<div class="modal-header"><h3>日程調整リンク</h3><button class="modal-close" onclick="closeModal()">✕</button></div>
   <div class="modal-body">
-    <p style="font-size:13px;margin-bottom:6px">${esc(c.name)} さん用 · 第${startNum}回〜${count}回分</p>
+    <p style="font-size:13px;margin-bottom:6px">${esc(c.name)} さん用 · 第${startNum}回〜第${startNum + count - 1}回（${count}回分）</p>
     <p style="font-size:12px;color:var(--text3);margin-bottom:14px">第1候補: ${fromDate || '設定なし'} 以降</p>
     <div style="background:var(--surface2);padding:12px;border-radius:var(--radius);font-size:12px;word-break:break-all;user-select:all">${link}</div>
     <button class="btn btn-primary" style="margin-top:14px" onclick="navigator.clipboard.writeText('${link}').then(()=>alert('コピーしました'))">コピー</button>
