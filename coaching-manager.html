@@ -2022,7 +2022,33 @@ function openCustomerDetail(id){
       ${pays.length===0?'<p class="text-muted text-xs">履歴なし</p>':`<table style="width:100%;font-size:12px"><thead><tr><th>日付</th><th>サービス</th><th>金額</th><th>メモ</th></tr></thead><tbody>${pays.map(p=>`<tr><td>${p.date}</td><td>${p.service}</td><td>${fmtY(p.amount)}</td><td class="text-muted">${p.memo||''}</td></tr>`).join('')}</tbody></table>`}
     </div>
   </div>
-  <div class="modal-footer"><button class="btn" onclick="closeModal()">閉じる</button><button class="btn btn-primary" onclick="closeModal();editCustomer('${c.id}')">編集</button></div>`);
+  <div class="modal-footer">
+    <button class="btn" onclick="closeModal()">閉じる</button>
+    <button class="btn btn-outline" onclick="generateScheduleLink('${c.id}')" style="border:1.5px solid var(--accent);color:var(--accent);background:transparent">日程リンク発行</button>
+    <button class="btn btn-primary" onclick="closeModal();editCustomer('${c.id}')">編集</button>
+  </div>`);
+}
+
+async function generateScheduleLink(id) {
+  const c = db.customers.find(x => x.id === id);
+  if (!c) return;
+  const token = c.scheduleToken || crypto.randomUUID();
+  const link = `${location.origin}/schedule.html?t=${token}`;
+  if (!c.scheduleToken) {
+    const newData = { ...c, scheduleToken: token };
+    delete newData.id;
+    const { error } = await sb.from('customers').update({ data: newData }).eq('id', id);
+    if (error) { alert('保存に失敗しました: ' + error.message); return; }
+    const target = db.customers.find(x => x.id === id);
+    if (target) target.scheduleToken = token;
+  }
+  closeModal();
+  showModal(`<div class="modal-header"><h3>日程調整リンク</h3><button class="modal-close" onclick="closeModal()">✕</button></div>
+  <div class="modal-body">
+    <p style="font-size:13px;margin-bottom:12px">${c.name} さん用のリンクです。LINEやメールで送ってください。</p>
+    <div style="background:var(--surface2);padding:12px;border-radius:var(--radius);font-size:12px;word-break:break-all;user-select:all">${link}</div>
+    <button class="btn btn-primary" style="margin-top:14px" onclick="navigator.clipboard.writeText('${link}').then(()=>alert('コピーしました'))">コピー</button>
+  </div>`);
 }
 
 // ===== SALES =====
