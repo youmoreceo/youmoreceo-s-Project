@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>セッション日程の確定</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Hiragino Sans','Yu Gothic',sans-serif;background:#f5f5f7;color:#1a1a1a;min-height:100vh}
+  .wrap{max-width:480px;margin:0 auto;padding:24px 16px 60px}
+  .logo{font-size:13px;font-weight:600;color:#555;margin-bottom:28px;letter-spacing:.04em}
+  .card{background:#fff;border-radius:16px;padding:24px;margin-bottom:16px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+  h2{font-size:18px;font-weight:700;margin-bottom:6px}
+  .sub{font-size:13px;color:#666;margin-bottom:20px;line-height:1.6}
+  input[type=text]{width:100%;padding:12px 14px;border:1.5px solid #e0e0e0;border-radius:10px;font-size:15px;outline:none;transition:border .2s}
+  input[type=text]:focus{border-color:#3f51b5}
+  .btn{display:block;width:100%;padding:14px;background:#3f51b5;color:#fff;border:none;border-radius:10px;font-size:15px;font-weight:600;cursor:pointer;text-align:center;margin-top:12px;transition:opacity .2s}
+  .btn:hover{opacity:.85}
+  .btn:disabled{opacity:.45;cursor:default}
+  .btn-outline{background:#fff;color:#3f51b5;border:1.5px solid #3f51b5;margin-top:8px}
+  .slot-item{border:1.5px solid #e0e0e0;border-radius:10px;padding:14px 16px;margin-bottom:10px;cursor:pointer;transition:all .15s;display:flex;align-items:center;justify-content:space-between}
+  .slot-item:hover{border-color:#3f51b5;background:#f0f2ff}
+  .slot-item.selected{border-color:#3f51b5;background:#eef0ff}
+  .slot-label{font-size:14px;font-weight:500}
+  .slot-pick{font-size:12px;color:#3f51b5;font-weight:600}
+  .step-bar{display:flex;gap:6px;margin-bottom:20px}
+  .step-dot{flex:1;height:4px;border-radius:2px;background:#e0e0e0;transition:background .3s}
+  .step-dot.done{background:#3f51b5}
+  .step-dot.active{background:#7986cb}
+  .session-title{font-size:13px;font-weight:600;color:#3f51b5;margin-bottom:4px}
+  .confirmed-item{padding:10px 0;border-bottom:1px solid #f0f0f0;font-size:13px}
+  .confirmed-item:last-child{border-bottom:none}
+  .confirmed-label{color:#888;font-size:12px;margin-bottom:2px}
+  .err{color:#c0392b;font-size:13px;margin-top:10px}
+  .loading{text-align:center;padding:40px;color:#888;font-size:14px}
+  .more-link{text-align:center;margin-top:12px;font-size:13px;color:#3f51b5;cursor:pointer;text-decoration:underline}
+  .hidden{display:none}
+  .check-icon{width:52px;height:52px;border-radius:50%;background:#eef0ff;display:flex;align-items:center;justify-content:center;font-size:24px;margin:0 auto 16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="logo">Youmore コーチング</div>
+
+  <!-- ローディング -->
+  <div id="screen-loading" class="card">
+    <div class="loading">読み込み中...</div>
+  </div>
+
+  <!-- エラー -->
+  <div id="screen-error" class="card hidden">
+    <h2>リンクが無効です</h2>
+    <p class="sub">このリンクは期限切れか無効です。コーチにご確認ください。</p>
+  </div>
+
+  <!-- 名前確認 -->
+  <div id="screen-verify" class="card hidden">
+    <h2>お名前を確認します</h2>
+    <p class="sub">登録されているお名前を入力してください。</p>
+    <input type="text" id="input-name" placeholder="例：山田 花子" autocomplete="name">
+    <div id="verify-err" class="err hidden">お名前が一致しません。</div>
+    <button class="btn" onclick="verifyName()">確認する</button>
+  </div>
+
+  <!-- セッション日程選択 -->
+  <div id="screen-session" class="card hidden">
+    <div id="step-bar" class="step-bar"></div>
+    <div class="session-title" id="session-title"></div>
+    <h2 style="margin-bottom:8px">日程を選んでください</h2>
+    <p class="sub" id="session-sub"></p>
+    <div id="slot-list"><div class="loading">空き枠を確認中...</div></div>
+    <div class="more-link hidden" id="more-link" onclick="loadMoreSlots()">別の日程を見る</div>
+    <div id="session-err" class="err hidden"></div>
+    <button class="btn hidden" id="btn-confirm-session" onclick="confirmSession()">この日程で確定する</button>
+  </div>
+
+  <!-- 全セッション確認画面 -->
+  <div id="screen-review" class="card hidden">
+    <h2>日程の確認</h2>
+    <p class="sub">以下の日程で確定します。</p>
+    <div id="review-list"></div>
+    <button class="btn" onclick="submitAll()">確定する</button>
+    <button class="btn btn-outline" onclick="goBack()">修正する</button>
+  </div>
+
+  <!-- 完了 -->
+  <div id="screen-done" class="card hidden">
+    <div class="check-icon">✓</div>
+    <h2 style="text-align:center;margin-bottom:8px">日程が確定しました</h2>
+    <p class="sub" style="text-align:center">ご登録ありがとうございます。<br>コーチから追って連絡いたします。</p>
+    <div id="done-list" style="margin-top:20px"></div>
+  </div>
+</div>
+
+<script>
+const { createClient } = supabase;
+const SB_URL  = 'https://lzypyxdkxxmmwuelngxa.supabase.co';
+const SB_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx6eXB5eGRreHhtbXd1ZWxuZ3hhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI3MTU0ODYsImV4cCI6MjA5ODI5MTQ4Nn0.khYK9x0E90wJvz3afxQTB9kDaWzaKml9ob0nJ0gb-1M';
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbwzVogvmhXyzh9fYUpbZUYmpN8SxeMnbVeVWV3h1hX3jHF33TXNTmIq9nTRz0YjQoklYQ/exec';
+const SCHED_TOKEN = 'sched_coaching_2024';
+
+const sb = createClient(SB_URL, SB_ANON);
+
+let customer = null;
+let sessionCount = 0;
+let currentSession = 0; // 0-indexed
+let selectedSlots = []; // 確定済みスロット
+let currentSlotOffset = 0;
+let currentFromDate = '';
+let selectedSlot = null; // 現在選択中
+
+async function init() {
+  const params = new URLSearchParams(location.search);
+  const token = params.get('t');
+  if (!token) { showScreen('error'); return; }
+
+  const { data, error } = await sb
+    .from('customers')
+    .select('*')
+    .filter('data->>scheduleToken', 'eq', token)
+    .single();
+
+  if (error || !data) { showScreen('error'); return; }
+
+  customer = { id: data.id, ...data.data };
+  const sessions = customer.scheduledSessions || [];
+  const alreadyDone = sessions.filter(s => s.confirmed).length;
+
+  // 長期コーチングの月数 → セッション数（1ヶ月1本）
+  sessionCount = parseInt(customer.longtermMonths, 10) || 3;
+
+  if (alreadyDone >= sessionCount) {
+    // 全セッション確定済み → 完了画面
+    showDoneScreen(sessions);
+    return;
+  }
+
+  // 途中から再開
+  selectedSlots = sessions.filter(s => s.confirmed).map(s => ({ date: s.date, startTime: s.startTime, endTime: s.endTime, label: s.label }));
+  currentSession = selectedSlots.length;
+
+  showScreen('verify');
+}
+
+function verifyName() {
+  const input = document.getElementById('input-name').value.trim();
+  const stored = (customer.name || '').trim();
+  // 姓名のスペース違いに対応
+  const normalize = s => s.replace(/\s+/g, '');
+  if (normalize(input) !== normalize(stored)) {
+    document.getElementById('verify-err').classList.remove('hidden');
+    return;
+  }
+  document.getElementById('verify-err').classList.add('hidden');
+  startSession();
+}
+
+function startSession() {
+  showScreen('session');
+  renderStepBar();
+  renderSessionHeader();
+  currentSlotOffset = 0;
+  selectedSlot = null;
+  loadSlots();
+}
+
+function renderStepBar() {
+  const bar = document.getElementById('step-bar');
+  bar.innerHTML = '';
+  for (let i = 0; i < sessionCount; i++) {
+    const dot = document.createElement('div');
+    dot.className = 'step-dot' + (i < currentSession ? ' done' : i === currentSession ? ' active' : '');
+    bar.appendChild(dot);
+  }
+}
+
+function renderSessionHeader() {
+  document.getElementById('session-title').textContent = `セッション ${currentSession + 1} / ${sessionCount}`;
+  const prevLabel = currentSession > 0 ? selectedSlots[currentSession - 1].label : '';
+  document.getElementById('session-sub').textContent =
+    currentSession === 0
+      ? '最初のセッションの日程を選んでください。'
+      : `前回（${prevLabel}）から2週間以上空けてご選択ください。`;
+}
+
+async function loadSlots() {
+  document.getElementById('slot-list').innerHTML = '<div class="loading">空き枠を確認中...</div>';
+  document.getElementById('more-link').classList.add('hidden');
+  document.getElementById('btn-confirm-session').classList.add('hidden');
+  document.getElementById('session-err').classList.add('hidden');
+
+  // fromDate: 最後のセッションから14日後 or 明日
+  let from = '';
+  if (selectedSlots.length > 0) {
+    const lastDate = selectedSlots[selectedSlots.length - 1].date;
+    const d = new Date(lastDate + 'T00:00:00+09:00');
+    d.setDate(d.getDate() + 14);
+    from = d.toISOString().slice(0, 10);
+  } else {
+    const d = new Date();
+    d.setDate(d.getDate() + 3);
+    from = d.toISOString().slice(0, 10);
+  }
+  currentFromDate = from;
+  currentSlotOffset = 0;
+  selectedSlot = null;
+
+  const result = await fetchSlots(from, 0, 3);
+  renderSlots(result);
+}
+
+async function loadMoreSlots() {
+  document.getElementById('more-link').classList.add('hidden');
+  document.getElementById('session-err').classList.add('hidden');
+  const result = await fetchSlots(currentFromDate, currentSlotOffset, 3);
+  appendSlots(result);
+}
+
+async function fetchSlots(from, offset, count) {
+  try {
+    const url = `${GAS_URL}?token=${SCHED_TOKEN}&action=slots&from=${from}&offset=${offset}&count=${count}`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('network error');
+    return await res.json();
+  } catch(e) {
+    return { error: '取得に失敗しました。しばらくしてから再試行してください。', slots: [] };
+  }
+}
+
+function renderSlots(result) {
+  if (result.error) {
+    document.getElementById('slot-list').innerHTML = '';
+    document.getElementById('session-err').textContent = result.error;
+    document.getElementById('session-err').classList.remove('hidden');
+    return;
+  }
+  const list = document.getElementById('slot-list');
+  list.innerHTML = '';
+  if (!result.slots || result.slots.length === 0) {
+    list.innerHTML = '<p style="font-size:13px;color:#888;padding:12px 0">空き枠が見つかりませんでした。コーチにご連絡ください。</p>';
+    return;
+  }
+  result.slots.forEach(slot => {
+    list.appendChild(makeSlotItem(slot));
+  });
+  currentSlotOffset = result.offset || result.slots.length;
+  if (result.hasMore) {
+    document.getElementById('more-link').classList.remove('hidden');
+  }
+}
+
+function appendSlots(result) {
+  if (result.error) {
+    document.getElementById('session-err').textContent = result.error;
+    document.getElementById('session-err').classList.remove('hidden');
+    return;
+  }
+  const list = document.getElementById('slot-list');
+  if (!result.slots || result.slots.length === 0) return;
+  result.slots.forEach(slot => {
+    list.appendChild(makeSlotItem(slot));
+  });
+  currentSlotOffset = result.offset || (currentSlotOffset + result.slots.length);
+  if (result.hasMore) {
+    document.getElementById('more-link').classList.remove('hidden');
+  } else {
+    document.getElementById('more-link').classList.add('hidden');
+  }
+}
+
+function makeSlotItem(slot) {
+  const item = document.createElement('div');
+  item.className = 'slot-item';
+  item.dataset.slot = JSON.stringify(slot);
+  item.innerHTML = `<span class="slot-label">${slot.label}</span><span class="slot-pick">選ぶ</span>`;
+  item.onclick = () => selectSlot(item, slot);
+  return item;
+}
+
+function selectSlot(el, slot) {
+  document.querySelectorAll('.slot-item').forEach(i => i.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedSlot = slot;
+  document.getElementById('btn-confirm-session').classList.remove('hidden');
+}
+
+function confirmSession() {
+  if (!selectedSlot) return;
+  if (currentSession < sessionCount - 1) {
+    selectedSlots[currentSession] = selectedSlot;
+    currentSession++;
+    startSession();
+  } else {
+    selectedSlots[currentSession] = selectedSlot;
+    showReview();
+  }
+}
+
+function showReview() {
+  showScreen('review');
+  const list = document.getElementById('review-list');
+  list.innerHTML = selectedSlots.map((s, i) =>
+    `<div class="confirmed-item"><div class="confirmed-label">セッション ${i+1}</div><div>${s.label}</div></div>`
+  ).join('');
+}
+
+function goBack() {
+  currentSession = selectedSlots.length - 1;
+  selectedSlots.pop();
+  startSession();
+}
+
+async function submitAll() {
+  const btn = document.querySelector('#screen-review .btn');
+  btn.disabled = true;
+  btn.textContent = '登録中...';
+
+  const errors = [];
+
+  for (let i = 0; i < selectedSlots.length; i++) {
+    const s = selectedSlots[i];
+    try {
+      const res = await fetch(GAS_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({
+          token: SCHED_TOKEN,
+          action: 'createEvent',
+          title: `コーチングセッション（${customer.name}）`,
+          date: s.date,
+          startTime: s.startTime,
+          endTime: s.endTime,
+          description: `クライアント: ${customer.name}\nセッション ${i+1}/${selectedSlots.length}`
+        })
+      });
+      const data = await res.json();
+      if (data.error) errors.push(`セッション${i+1}: ${data.error}`);
+    } catch(e) {
+      errors.push(`セッション${i+1}: 通信エラー`);
+    }
+  }
+
+  // Supabaseに保存
+  const scheduledSessions = selectedSlots.map((s, i) => ({
+    sessionNum: i + 1,
+    date: s.date,
+    startTime: s.startTime,
+    endTime: s.endTime,
+    label: s.label,
+    confirmed: true
+  }));
+
+  const newData = { ...customer, scheduledSessions };
+  delete newData.id;
+  await sb.from('customers').update({ data: newData }).eq('id', customer.id);
+
+  if (errors.length > 0) {
+    alert('一部登録に問題がありました:\n' + errors.join('\n') + '\n\nコーチにご連絡ください。');
+  }
+
+  showDoneScreen(scheduledSessions);
+}
+
+function showDoneScreen(sessions) {
+  showScreen('done');
+  const list = document.getElementById('done-list');
+  list.innerHTML = sessions.filter(s=>s.confirmed).map((s,i) =>
+    `<div class="confirmed-item"><div class="confirmed-label">セッション ${i+1}</div><div>${s.label}</div></div>`
+  ).join('');
+}
+
+function showScreen(name) {
+  ['loading','error','verify','session','review','done'].forEach(s => {
+    const el = document.getElementById('screen-' + s);
+    if (el) el.classList.toggle('hidden', s !== name);
+  });
+}
+
+init();
+</script>
+</body>
+</html>
