@@ -2029,23 +2029,80 @@ function openCustomerDetail(id){
   </div>`);
 }
 
-async function generateScheduleLink(id) {
+function generateScheduleLink(id) {
   const c = db.customers.find(x => x.id === id);
   if (!c) return;
-  const token = c.scheduleToken || crypto.randomUUID();
-  const link = `${location.origin}/schedule.html?t=${token}`;
-  if (!c.scheduleToken) {
-    const newData = { ...c, scheduleToken: token };
-    delete newData.id;
-    const { error } = await sb.from('customers').update({ data: newData }).eq('id', id);
-    if (error) { alert('保存に失敗しました: ' + error.message); return; }
-    const target = db.customers.find(x => x.id === id);
-    if (target) target.scheduleToken = token;
+  const months = parseInt(c.longtermMonths, 10) || 3;
+  closeModal();
+  showModal(`<div class="modal-header"><h3>日程リンクの設定</h3><button class="modal-close" onclick="closeModal()">✕</button></div>
+  <div class="modal-body">
+    <p style="font-size:13px;color:var(--text2);margin-bottom:18px">${esc(c.name)} さん用のリンクを発行します。</p>
+    <div class="form-group">
+      <label>スケジュールする回数</label>
+      <input type="number" id="sl-count" value="${months}" min="1" max="24" style="width:120px">
+      <span style="font-size:12px;color:var(--text3);margin-left:8px">回</span>
+    </div>
+    <div class="form-group">
+      <label>何回目からスタートするか</label>
+      <input type="number" id="sl-startnum" value="1" min="1" max="24" style="width:120px">
+      <span style="font-size:12px;color:var(--text3);margin-left:8px">回目から</span>
+    </div>
+    <div class="form-group">
+      <label>第1候補の開始タイミング</label>
+      <select id="sl-frommode">
+        <option value="2weeks">2週間以降（最初のセッションはまだ）</option>
+        <option value="asap">直近（明日以降・すぐ入れたい）</option>
+        <option value="custom">日付を指定</option>
+      </select>
+    </div>
+    <div class="form-group" id="sl-custom-date-wrap" style="display:none">
+      <label>開始日（以降の空き枠を探す）</label>
+      <input type="date" id="sl-custom-date">
+    </div>
+  </div>
+  <div class="modal-footer">
+    <button class="btn" onclick="closeModal()">キャンセル</button>
+    <button class="btn btn-primary" onclick="doGenerateScheduleLink('${id}')">リンクを発行</button>
+  </div>`);
+  document.getElementById('sl-frommode').addEventListener('change', function() {
+    document.getElementById('sl-custom-date-wrap').style.display = this.value === 'custom' ? 'block' : 'none';
+  });
+}
+
+async function doGenerateScheduleLink(id) {
+  const c = db.customers.find(x => x.id === id);
+  if (!c) return;
+  const count = parseInt(document.getElementById('sl-count').value, 10) || 3;
+  const startNum = parseInt(document.getElementById('sl-startnum').value, 10) || 1;
+  const fromMode = document.getElementById('sl-frommode').value;
+  const customDate = document.getElementById('sl-custom-date')?.value || '';
+
+  let fromDate = '';
+  if (fromMode === 'asap') {
+    const d = new Date(); d.setDate(d.getDate() + 1);
+    fromDate = d.toISOString().slice(0, 10);
+  } else if (fromMode === '2weeks') {
+    const d = new Date(); d.setDate(d.getDate() + 14);
+    fromDate = d.toISOString().slice(0, 10);
+  } else if (fromMode === 'custom' && customDate) {
+    fromDate = customDate;
   }
+
+  const token = c.scheduleToken || crypto.randomUUID();
+  const scheduleConfig = { sessions: count, startSession: startNum, fromDate };
+  const newData = { ...c, scheduleToken: token, scheduleConfig };
+  delete newData.id;
+  const { error } = await sb.from('customers').update({ data: newData }).eq('id', id);
+  if (error) { alert('保存に失敗しました: ' + error.message); return; }
+  const target = db.customers.find(x => x.id === id);
+  if (target) { target.scheduleToken = token; target.scheduleConfig = scheduleConfig; }
+
+  const link = `${location.origin}/schedule.html?t=${token}`;
   closeModal();
   showModal(`<div class="modal-header"><h3>日程調整リンク</h3><button class="modal-close" onclick="closeModal()">✕</button></div>
   <div class="modal-body">
-    <p style="font-size:13px;margin-bottom:12px">${c.name} さん用のリンクです。LINEやメールで送ってください。</p>
+    <p style="font-size:13px;margin-bottom:6px">${esc(c.name)} さん用 · 第${startNum}回〜${count}回分</p>
+    <p style="font-size:12px;color:var(--text3);margin-bottom:14px">第1候補: ${fromDate || '設定なし'} 以降</p>
     <div style="background:var(--surface2);padding:12px;border-radius:var(--radius);font-size:12px;word-break:break-all;user-select:all">${link}</div>
     <button class="btn btn-primary" style="margin-top:14px" onclick="navigator.clipboard.writeText('${link}').then(()=>alert('コピーしました'))">コピー</button>
   </div>`);

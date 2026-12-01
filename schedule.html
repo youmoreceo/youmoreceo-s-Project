@@ -124,14 +124,17 @@ async function init() {
   if (error || !data) { showScreen('error'); return; }
 
   customer = { id: data.id, ...data.data };
+  const cfg = customer.scheduleConfig || {};
   const sessions = customer.scheduledSessions || [];
   const alreadyDone = sessions.filter(s => s.confirmed).length;
 
-  // 長期コーチングの月数 → セッション数（1ヶ月1本）
-  sessionCount = parseInt(customer.longtermMonths, 10) || 3;
+  // 設定値: コーチが発行時に指定した回数・開始回・開始日
+  sessionCount = parseInt(cfg.sessions, 10) || parseInt(customer.longtermMonths, 10) || 3;
+  const startSessionNum = parseInt(cfg.startSession, 10) || 1; // 何回目からか（表示用）
+  window._scheduleStartNum = startSessionNum;
+  window._scheduleFromDate = cfg.fromDate || '';
 
   if (alreadyDone >= sessionCount) {
-    // 全セッション確定済み → 完了画面
     showDoneScreen(sessions);
     return;
   }
@@ -176,7 +179,10 @@ function renderStepBar() {
 }
 
 function renderSessionHeader() {
-  document.getElementById('session-title').textContent = `セッション ${currentSession + 1} / ${sessionCount}`;
+  const startNum = window._scheduleStartNum || 1;
+  const displayNum = startNum + currentSession;
+  const totalDisplay = startNum + sessionCount - 1;
+  document.getElementById('session-title').textContent = `第${displayNum}回セッション（全${totalDisplay}回中）`;
   const prevLabel = currentSession > 0 ? selectedSlots[currentSession - 1].label : '';
   document.getElementById('session-sub').textContent =
     currentSession === 0
@@ -190,16 +196,18 @@ async function loadSlots() {
   document.getElementById('btn-confirm-session').classList.add('hidden');
   document.getElementById('session-err').classList.add('hidden');
 
-  // fromDate: 最後のセッションから14日後 or 明日
+  // fromDate: 最後のセッションから14日後 or コーチ指定日 or 明日
   let from = '';
   if (selectedSlots.length > 0) {
     const lastDate = selectedSlots[selectedSlots.length - 1].date;
     const d = new Date(lastDate + 'T00:00:00+09:00');
     d.setDate(d.getDate() + 14);
     from = d.toISOString().slice(0, 10);
+  } else if (window._scheduleFromDate) {
+    from = window._scheduleFromDate;
   } else {
     const d = new Date();
-    d.setDate(d.getDate() + 3);
+    d.setDate(d.getDate() + 1);
     from = d.toISOString().slice(0, 10);
   }
   currentFromDate = from;
@@ -331,7 +339,7 @@ async function submitAll() {
           date: s.date,
           startTime: s.startTime,
           endTime: s.endTime,
-          description: `クライアント: ${customer.name}\nセッション ${i+1}/${selectedSlots.length}`
+          description: `クライアント: ${customer.name}\n第${(window._scheduleStartNum||1)+i}回セッション`
         })
       });
       const data = await res.json();
