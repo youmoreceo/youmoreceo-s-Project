@@ -78,10 +78,10 @@
   <!-- 全セッション確認画面 -->
   <div id="screen-review" class="card hidden">
     <h2>日程の確認</h2>
-    <p class="sub">以下の日程で確定します。</p>
-    <div id="review-list"></div>
+    <p class="sub">以下の日程でよろしければ「確定する」を押してください。</p>
+    <div id="review-list" style="margin:16px 0;border:1.5px solid #e0e0e0;border-radius:10px;overflow:hidden;padding:0 16px"></div>
     <button class="btn" onclick="submitAll()">確定する</button>
-    <button class="btn btn-outline" onclick="goBack()">修正する</button>
+    <button class="btn btn-outline" onclick="goBack()">前に戻って修正する</button>
   </div>
 
   <!-- 完了 -->
@@ -307,9 +307,13 @@ function confirmSession() {
 
 function showReview() {
   showScreen('review');
+  const startNum = window._scheduleStartNum || 1;
   const list = document.getElementById('review-list');
   list.innerHTML = selectedSlots.map((s, i) =>
-    `<div class="confirmed-item"><div class="confirmed-label">セッション ${i+1}</div><div>${s.label}</div></div>`
+    `<div class="confirmed-item">
+      <div class="confirmed-label">第${startNum + i}回セッション</div>
+      <div style="font-size:15px;font-weight:500;margin-top:2px">${s.label}</div>
+    </div>`
   ).join('');
 }
 
