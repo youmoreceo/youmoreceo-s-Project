@@ -2149,9 +2149,13 @@ async function renderSales(){
   const activeLaboCount=getActiveCommunityMembers(currentSalesMonth).length;
   document.getElementById('sales-stats').innerHTML=
     `<div class="stat-card stat-card-1"><div class="stat-label">月間合計</div><div class="stat-value">${fmtY(total)}</div><div class="stat-sub" style="font-size:10px">コーチング${fmtY(coachingTotal)} ＋ ラボ${fmtY(commTotal)}${sscTotal?` ＋ SSC${fmtY(sscTotal)}`:''}</div></div>`+
-    SERVICES.map(s=>`<div class="stat-card stat-card-plain"><div class="stat-label">${s}</div><div class="stat-value" style="font-size:18px">${fmtY(filtered.filter(f=>f.service===s).reduce((a,b)=>a+Number(b.amount||0),0))}</div></div>`).join('')+
-    (commTotal>0?`<div class="stat-card stat-card-plain"><div class="stat-label">紹介営業ラボ</div><div class="stat-value" style="font-size:18px">${fmtY(commTotal)}</div><div class="stat-sub" style="font-size:10px">${activeLaboCount}名 × ¥10,000</div></div>`:'')+
-    (sscTotal>0?`<div class="stat-card stat-card-plain"><div class="stat-label">SSC月額</div><div class="stat-value" style="font-size:18px">${fmtY(sscTotal)}</div><div class="stat-sub" style="font-size:10px">入金済み合計</div></div>`:'');
+    SERVICES.map(s=>{
+      const coachAmt = filtered.filter(f=>f.service===s).reduce((a,b)=>a+Number(b.amount||0),0);
+      const amt = s==='SSC' ? coachAmt+sscTotal : coachAmt;
+      const sub = (s==='SSC'&&sscTotal>0) ? `<div class="stat-sub" style="font-size:10px">月額${fmtY(sscTotal)} ＋ 単発${fmtY(coachAmt)}</div>` : '';
+      return `<div class="stat-card stat-card-plain"><div class="stat-label">${s}</div><div class="stat-value" style="font-size:18px">${fmtY(amt)}</div>${sub}</div>`;
+    }).join('')+
+    (commTotal>0?`<div class="stat-card stat-card-plain"><div class="stat-label">紹介営業ラボ</div><div class="stat-value" style="font-size:18px">${fmtY(commTotal)}</div><div class="stat-sub" style="font-size:10px">${activeLaboCount}名 × ¥10,000</div></div>`:'');
   if(!filtered.length){
     document.getElementById('sales-tbody').innerHTML=`<tr><td colspan="6"><div class="empty"><p>この月の売上はありません</p></div></td></tr>`;
     return;
