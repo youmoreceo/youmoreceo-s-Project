@@ -339,6 +339,7 @@ async function submitAll() {
         body: JSON.stringify({
           token: SCHED_TOKEN,
           action: 'createEvent',
+          sessionNum: (window._scheduleStartNum||1) + i,
           title: `コーチングセッション（${customer.name}）`,
           date: s.date,
           startTime: s.startTime,
