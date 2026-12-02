@@ -1311,16 +1311,29 @@ function viewProfit(){
   const m=S.profitMonth, P=profitOf(m), fy=fyOf(m), fyM=fyMonths(fy);
   const Y=fyM.map(x=>({m:x,...profitOf(x)})), sum=k=>Y.reduce((a,y)=>a+y[k],0);
   const col=n=>n<0?'var(--red)':'var(--heading)';
+  // 期の合計：今月までの累計を大きく出し、先の月を含めた12か月分と違うときだけ下に添える
+  const cur=curYM(), done=Y.filter(y=>y.m<=cur), T=done.length?done:Y, tot=k=>T.reduce((a,y)=>a+y[k],0), recv=(L,i)=>L.reduce((a,y)=>a+y.per[i].receive,0);
+  const range=`${mLabel(T[0].m)}〜${mLabel(T[T.length-1].m)}`, yr=(a,b)=>a!==b?`12か月分 ${yen(b)}`:'';
+  const fyKpi=(l,v,s,c)=>`<div class="card kpi"><div class="l">${l}</div><div class="v num"${c?` style="color:${c}"`:''}>${yen(v)}</div><div class="s">${s||''}</div></div>`;
   return `
   <div class="head"><div><h2>利益管理</h2><p>（その月の売上 − 経費 − サポートメンバー報酬）÷ 2 で、岡部・石田それぞれの取り分を計算します。</p></div>
     <div class="head-actions"><button class="btn" onclick="S.profitMonth=addM(S.profitMonth,-1);render()">‹ 前月</button><button class="btn" style="min-width:120px;justify-content:center" onclick="S.profitMonth=curYM();render()">${mLabel(m)}</button><button class="btn" onclick="S.profitMonth=addM(S.profitMonth,1);render()">翌月 ›</button></div></div>
   <div class="toolbar"><span style="font-size:13px;color:var(--muted)">売上の基準</span><div class="seg">${[['paid','入金実績'],['bill','請求見込み']].map(([v,l])=>`<button class="${S.profitBase===v?'on':''}" onclick="S.profitBase='${v}';render()">${l}</button>`).join('')}</div></div>
+  <h3 style="margin:4px 0 10px;font-size:15px;color:var(--heading)">${mLabel(m)}</h3>
   <div class="grid kpis">
     <div class="card kpi"><div class="l">売上（${S.profitBase==='paid'?'入金実績':'請求見込み'}）</div><div class="v num">${yen(P.sales)}</div><div class="s">${trainFor(m)?`うち企業研修 ${yen(trainFor(m))}`:'<a href="#" onclick="go(\'pay\');return false">企業研修は入金確認で入力 →</a>'}</div></div>
     <div class="card kpi"><div class="l">経費</div><div class="v num">${yen(P.exp)}</div><div class="s">${P.ex.length}件</div></div>
     <div class="card kpi"><div class="l">サポートメンバー報酬</div><div class="v num">${yen(P.supCost)}</div><div class="s">${P.sup.length}名・${P.feeConfirmed?'確定額':'自動計算'}</div></div>
     <div class="card kpi"><div class="l">利益</div><div class="v num" style="color:${col(P.profit)}">${yen(P.profit)}</div></div>
     <div class="card kpi"><div class="l">1人あたり（÷2）</div><div class="v num" style="color:${col(P.profit)}">${yen(P.profit/2)}</div></div>
+  </div>
+  <h3 style="margin:4px 0 10px;font-size:15px;color:var(--heading)">${fyLabel(fy)}の合計 <small style="color:var(--muted);font-weight:400">${range}${done.length&&done.length<12?'（今月まで）':''}</small></h3>
+  <div class="grid kpis">
+    ${fyKpi('売上',tot('sales'),yr(tot('sales'),sum('sales')))}
+    ${fyKpi('経費',tot('exp'),yr(tot('exp'),sum('exp')))}
+    ${fyKpi('サポートメンバー報酬',tot('supCost'),yr(tot('supCost'),sum('supCost')))}
+    ${fyKpi('利益',tot('profit'),yr(tot('profit'),sum('profit')),col(tot('profit')))}
+    ${fyKpi('1人あたり（÷2）',tot('profit')/2,PARTNERS.map((p,i)=>`${esc(p)} 受取 ${yen(recv(T,i))}`).join('<br>'),col(tot('profit')))}
   </div>
   <div class="grid two" style="margin-bottom:14px">
     ${P.per.map(x=>`<div class="card"><h3>${esc(x.p)} <small>${mLabel(m)}</small></h3>
@@ -1341,7 +1354,7 @@ function viewProfit(){
   <div class="card"><h3>${fyLabel(fy)}の推移</h3><div class="tbl-wrap" style="border:0"><table>
     <thead><tr><th>月</th><th class="r">売上</th><th class="r">経費</th><th class="r">サポート報酬</th><th class="r">利益</th>${PARTNERS.map(p=>`<th class="r">${esc(p)} 受取額</th>`).join('')}</tr></thead>
     <tbody>${Y.map(y=>`<tr class="row ${y.m===m?'cur':''}" onclick="S.profitMonth='${y.m}';render()" style="${y.m===m?'background:var(--blue-soft)':''}"><td><b>${mShort(y.m)}</b></td><td class="r num">${yen(y.sales)}</td><td class="r num">${yen(y.exp)}</td><td class="r num">${yen(y.supCost)}</td><td class="r num" style="color:${col(y.profit)}"><b>${yen(y.profit)}</b></td>${y.per.map(x=>`<td class="r num">${yen(x.receive)}</td>`).join('')}</tr>`).join('')}</tbody>
-    <tfoot><tr><td>合計</td><td class="r num">${yen(sum('sales'))}</td><td class="r num">${yen(sum('exp'))}</td><td class="r num">${yen(sum('supCost'))}</td><td class="r num" style="color:${col(sum('profit'))}">${yen(sum('profit'))}</td>${PARTNERS.map((p,i)=>`<td class="r num">${yen(Y.reduce((a,y)=>a+y.per[i].receive,0))}</td>`).join('')}</tr></tfoot>
+    <tfoot><tr><td>12か月の合計</td><td class="r num">${yen(sum('sales'))}</td><td class="r num">${yen(sum('exp'))}</td><td class="r num">${yen(sum('supCost'))}</td><td class="r num" style="color:${col(sum('profit'))}">${yen(sum('profit'))}</td>${PARTNERS.map((p,i)=>`<td class="r num">${yen(Y.reduce((a,y)=>a+y.per[i].receive,0))}</td>`).join('')}</tr></tfoot>
   </table></div></div>
   <p class="hint" style="margin-top:10px">サポートメンバー報酬は、紹介FEE管理で計算した支払予定額です。確定した月は確定額を使い、それ以外は最新の在籍データで自動計算します。受け取る金額 ＝ 利益÷2 ＋ その人が立て替えた経費（立て替えた分を精算した上で、利益を折半する計算）。</p>`;
 }
