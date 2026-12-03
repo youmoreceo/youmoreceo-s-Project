@@ -495,7 +495,7 @@ function campusStats(m,fyM){
 
 // ===================== データ層 =====================
 const Store = DEMO ? {
-  _k:'ssc_demo_v15',
+  _k:'ssc_demo_v16',
   _get(){ try{ return JSON.parse(localStorage.getItem(this._k)); }catch(e){ return null; } },
   _put(){ try{ localStorage.setItem(this._k, JSON.stringify({customers:S.customers,payments:S.payments,master:S.master,goals:S.goals,marketing:S.marketing,expenses:S.expenses,trainings:S.trainings,venues:S.venues,referral:S.referral,attendance:S.attendance,attendanceData:S.attendanceData,survey:S.survey,surveyData:S.surveyData})); }catch(e){} },
   async load(){ const d=this._get()||demoSeed(); Object.assign(S,{customers:d.customers,payments:d.payments,master:{...clone(DEFAULT_MASTER),...d.master},goals:d.goals||{},marketing:{...S.marketing,...(d.marketing||{})},expenses:d.expenses||[],trainings:d.trainings||[],venues:d.venues||[],referral:{...S.referral,...(d.referral||{})},attendance:d.attendance||S.attendance,attendanceData:d.attendanceData||S.attendanceData,survey:d.survey||S.survey,surveyData:d.surveyData||S.surveyData}); this._put(); },
@@ -1401,11 +1401,11 @@ function svList(rid,answers){
   return [...named.values(),...anon].sort((a,b)=>String(b.at).localeCompare(String(a.at)));
 }
 // 校別の表示。校はフォームの回答を優先し、質問がない過去の回は名前を選んだ人の所属校で判断する
-// 回答が少ない校は、匿名でも誰の回答か分かってしまうので校別の結果を出さない（全体の集計には入る）
+// 匿名の回答が混ざっていて件数が少ない校は、誰の回答か分かってしまうので校別の結果を出さない（全体の集計には入る）
 const SV_MIN_N=3;
 const svCampusOf=(x,byCid)=>x.campus||byCid(x.cid)?.campus||'';
 const svFilterCampus=(list,campus,byCid)=>campus?list.filter(x=>svCampusOf(x,byCid)===campus):list;
-const svTooFew=(list,campus)=>!!campus&&list.length>0&&list.length<SV_MIN_N;
+const svTooFew=(list,campus)=>!!campus&&list.length>0&&list.length<SV_MIN_N&&list.some(x=>!x.cid);
 const svNums = (list,q) => list.map(x=>x.a?.[q]).filter(v=>typeof v==='number');
 function svMean(list,qs){ const v=qs.flatMap(q=>svNums(list,q)); return v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length*10)/10:null; }
 function svYes(list,q){ const v=list.map(x=>x.a?.[q]).filter(a=>a==='はい'||a==='いいえ'); return v.length?Math.round(v.filter(a=>a==='はい').length/v.length*100):null; }
@@ -1413,29 +1413,38 @@ function svYes(list,q){ const v=list.map(x=>x.a?.[q]).filter(a=>a==='はい'||a=
 // 肯定回答率＝5段階で4以上をつけた人の割合
 function svAgree(list,q){ const v=svNums(list,q); return v.length?Math.round(v.filter(n=>n>=4).length/v.length*100):null; }
 function svNps(list,q){ const v=svNums(list,q); return v.length?Math.round((v.filter(n=>n>=9).length-v.filter(n=>n<=6).length)/v.length*100):null; }
-function svIndicators(list){
-  return {honest:svMean(list,['q1','q2','q3','q4']),challenge:svMean(list,['q5']),challengeYes:svYes(list,'q9'),altruism:svAgree(list,'q23'),altruismAct:svAgree(list,'q24'),learn:svAgree(list,'q12'),contribYes:svYes(list,'q13'),meet:svYes(list,'q22'),sat:svMean(list,['q14']),nps:svNps(list,'q16'),cont:svMean(list,['q20'])};
+// 目標と比べる割合：「はい／いいえ」は はい、5段階は 4以上
+const svRate=(list,q)=>q.type==='yesno'?svYes(list,q.id):svAgree(list,q.id);
+// 行動指針ごとに、目標のある質問の割合の平均と、目標に届いた数を出す
+function svSecRate(list,questions,sec){
+  const rows=(questions||[]).filter(q=>q.sec===sec&&q.goal).map(q=>({q,v:svRate(list,q)})).filter(x=>x.v!=null);
+  return {rate:rows.length?Math.round(rows.reduce((a,x)=>a+x.v,0)/rows.length):null,hit:rows.filter(x=>x.v>=x.q.goal).length,n:rows.length};
+}
+function svIndicators(list,questions){
+  const [A,B,C]=['A','B','C'].map(k=>svSecRate(list,questions,k));
+  return {A:A.rate,B:B.rate,C:C.rate,hit:{A,B,C},sat:svMean(list,['q14']),nps:svNps(list,'q16'),cont:svMean(list,['q20'])};
 }
 // #endregion survey-core
 
 const SV_AGREE=['全くそう思わない','とてもそう思う'];
-const SV_SECS={A:'本音で向き合う',B:'挑戦を讃える',C:'利他の精神を持つ',D:'満足度・継続意向'};
-// 質問は回を作るときに回の中へ写す（文言を変えても過去の回は変わらない）
+const SV_SECS={A:'本音で向き合う',B:'挑戦を讃える',C:'人間力を磨く',D:'満足度・継続意向'};
+// 質問は回を作るときに回の中へ写す（文言を変えても過去の回は変わらない）。goal＝目標の割合（%）、short＝目標の表での呼び名
 const SV_QUESTIONS=[
-  {id:'q1',sec:'A',type:'scale',labels:SV_AGREE,text:'SSCには、他では話しにくい自分の理想や悩みを安心して話せる相手がいる'},
-  {id:'q2',sec:'A',type:'scale',labels:SV_AGREE,text:'SSCでは、営業実績や経験年数に関係なく、対等に意見を交わせている'},
-  {id:'q3',sec:'A',type:'scale',labels:SV_AGREE,text:'仕事や人生で困ったとき、相談・協力をお願いできるSSCの仲間がいる'},
-  {id:'q4',sec:'A',type:'scale',labels:SV_AGREE,text:'授業以外でも、本音で話せるSSCの仲間がいる'},
+  {id:'q1',sec:'A',type:'scale',labels:SV_AGREE,goal:80,short:'本音で話せる',text:'SSCには、他では話しにくい自分の理想や悩みを安心して話せる相手がいる'},
+  {id:'q2',sec:'A',type:'scale',labels:SV_AGREE,goal:80,short:'対等に話せる',text:'SSCでは、営業実績や経験年数に関係なく、対等に意見を交わせている'},
+  {id:'q3',sec:'A',type:'scale',labels:SV_AGREE,goal:80,short:'相談できる仲間がいる',text:'仕事や人生で困ったとき、相談・協力をお願いできるSSCの仲間がいる'},
+  {id:'q4',sec:'A',type:'scale',labels:SV_AGREE,goal:60,short:'授業外でも本音で話せる仲間がいる',text:'授業以外でも、本音で話せるSSCの仲間がいる'},
   {id:'q22',sec:'A',type:'yesno',text:'過去3か月で、SSCの授業や公式の飲み会以外で、SSCの仲間と接点があった（会う、交流、協業のMTGなど。オンラインMTGは含み、LINEなどのやり取りだけは含まない）'},
-  {id:'q5',sec:'B',type:'scale',labels:SV_AGREE,text:'SSCでは、成果の大小に関係なく、自分の挑戦を仲間に認めてもらえている'},
-  {id:'q6',sec:'B',type:'yesno',text:'自分の人生GOALを明確に説明できる'},
-  {id:'q7',sec:'B',type:'yesno',text:'自分の直近のGOALを明確に説明できる'},
-  {id:'q8',sec:'B',type:'scale',labels:SV_AGREE,text:'うまくいかなかったことを振り返り、次に取る行動を決めている'},
-  {id:'q9',sec:'B',type:'yesno',text:'過去3か月で、SSCの仲間の挑戦に刺激を受け、自分も新しい挑戦をした'},
-  {id:'q23',sec:'C',type:'scale',labels:SV_AGREE,text:'「目の前の人に貢献しよう」「目の前の人を勝たせよう」と思える'},
-  {id:'q24',sec:'C',type:'scale',labels:SV_AGREE,text:'相手を想った連絡やアポイントができている'},
-  {id:'q12',sec:'C',type:'scale',labels:SV_AGREE,text:'SSCでは、自分と実績や経験の異なる仲間からも学びを得られている'},
-  {id:'q13',sec:'C',type:'yesno',text:'過去3か月で、SSCの仲間と紹介や協業について具体的に相談したことがある'},
+  {id:'q13',sec:'A',type:'yesno',goal:30,short:'紹介・協業を相談した',text:'過去3か月で、SSCの仲間と紹介や協業について具体的に相談したことがある'},
+  {id:'q5',sec:'B',type:'scale',labels:SV_AGREE,goal:80,short:'挑戦を認めてもらえた',text:'SSCでは、成果の大小に関係なく、自分の挑戦を仲間に認めてもらえている'},
+  {id:'q6',sec:'B',type:'yesno',goal:80,short:'人生GOALを即答できる',text:'自分の人生GOALを聞かれたら、すぐに答えられる'},
+  {id:'q7',sec:'B',type:'yesno',goal:80,short:'直近のGOALを即答できる',text:'自分の直近のGOALを聞かれたら、すぐに答えられる'},
+  {id:'q8',sec:'B',type:'scale',labels:SV_AGREE,goal:80,short:'振り返って次の行動を決めている',text:'うまくいかなかったことを振り返り、次に取る行動を決めている'},
+  {id:'q9',sec:'B',type:'yesno',goal:60,short:'仲間の影響で新しく挑戦した',text:'過去3か月で、SSCの仲間の挑戦に刺激を受け、自分も新しい挑戦をした'},
+  {id:'q24',sec:'C',type:'scale',labels:SV_AGREE,goal:80,short:'相手を想った連絡・アポができている',text:'目の前の人のためを思った連絡やアポイントができている'},
+  {id:'q25',sec:'C',type:'yesno',goal:90,short:'ドタキャン・音信不通をしていない',text:'過去3か月、アポイントのドタキャンや音信不通を一度もせずに過ごせた'},
+  {id:'q26',sec:'C',type:'scale',labels:SV_AGREE,goal:80,short:'自分から日程や場所を提示できている',text:'アポイント相手と連絡を取るとき、自分から日程や場所を提示できている'},
+  {id:'q23',sec:'C',type:'scale',labels:SV_AGREE,goal:80,short:'貢献しよう・勝たせようと思える',text:'「目の前の人に貢献しよう」「目の前の人を勝たせよう」と思える'},
   {id:'q14',sec:'D',type:'scale',labels:['とても不満','とても満足'],text:'現在のSSCにどのくらい満足していますか？'},
   {id:'q15',sec:'D',type:'text',text:'その満足度をつけた理由を教えてください'},
   {id:'q16',sec:'D',type:'nps',labels:['全く紹介したくない','ぜひ紹介したい'],text:'SSCを友人や知人にどのくらい紹介したいと思いますか？'},
@@ -1460,7 +1469,7 @@ function svQuestionBlock(q,list,no){
   const vals=list.map(x=>x.a?.[q.id]);
   let head='', body='';
   if(q.type==='scale'){
-    head=`平均 ${svFmt(svMean(list,[q.id]))}`;
+    head=`${q.goal?`4以上 ${svFmt(svRate(list,q),'%')} ・ `:''}平均 ${svFmt(svMean(list,[q.id]))}`;
     body=hb([5,4,3,2,1].map(n=>[`${n}${n===5?`（${q.labels?.[1]||''}）`:n===1?`（${q.labels?.[0]||''}）`:''}`,vals.filter(v=>v===n).length]).concat(q.extra?[[q.extra,vals.filter(v=>v===q.extra).length]]:[]));
   } else if(q.type==='yesno'){
     head=`はい ${svFmt(svYes(list,q.id),'%')}`;
@@ -1488,13 +1497,17 @@ function viewSurvey(){
   const head=`<div class="head"><div><h2>アンケート</h2><p>満足度とカルチャーの回ごとの結果を確認できます。フォームの回答は自動で反映されます。</p></div>
     <button class="btn primary" onclick="openSurvey()">＋ アンケートを始める</button></div>`;
   if(!r) return head+'<div class="card"><div class="empty">まだアンケートはありません。「アンケートを始める」でフォームを作れます。</div></div>';
-  const C=S.svCampus||'', all=svList(r.id,S.surveyData.answers), list=svShown(r.id), tooFew=svTooFew(list,C), I=svIndicators(list);
+  const C=S.svCampus||'', all=svList(r.id,S.surveyData.answers), list=svShown(r.id), tooFew=svTooFew(list,C), I=svIndicators(list,r.questions);
   const prevL=idx>0?svShown(rounds[idx-1].id):null;
-  const prev=prevL&&!svTooFew(prevL,C)?svIndicators(prevL):null;
+  const prev=prevL&&!svTooFew(prevL,C)?svIndicators(prevL,rounds[idx-1].questions):null;
   const unknown=C?all.filter(x=>!svCampusOf(x,byId)).length:0;
   const delta=k=>{ if(!prev||I[k]==null||prev[k]==null) return ''; const d=Math.round((I[k]-prev[k])*10)/10; return `前回比 ${d>0?'+':d<0?'−':'±'}${Math.abs(d)}`; };
   const tile=(l,v,s)=>`<div class="card kpi"><div class="l">${l}</div><div class="v num">${v}</div><div class="s">${s||''}</div></div>`;
   const named=list.filter(x=>x.cid).length;
+  const secs=r.sections||SV_SECS;
+  const goalRow=q=>{ const v=svRate(list,q), ok=v!=null&&v>=q.goal; return `<tr><td style="white-space:normal">${esc(q.short||q.text)}</td><td class="r num"><b>${svFmt(v,'%')}</b></td><td class="r num">${q.goal}%</td><td>${v==null?'—':ok?'<span class="badge b-on">達成</span>':`<span class="badge b-pause">あと${q.goal-v}%</span>`}</td></tr>`; };
+  const goalCard=(r.questions||[]).some(q=>q.goal)?`<div class="card" style="margin-bottom:14px"><h3>行動指針の目標と結果 <small>5段階の質問は4以上、はい／いいえの質問は「はい」の割合</small></h3><div class="tbl-wrap" style="border:0"><table style="min-width:0"><thead><tr><th>項目</th><th class="r">結果</th><th class="r">目標</th><th>状況</th></tr></thead><tbody>
+    ${['A','B','C'].map(k=>`<tr><td colspan="4" style="background:var(--bg);font-weight:700;color:var(--heading)">${esc(secs[k])}</td></tr>${r.questions.filter(q=>q.sec===k&&q.goal).map(goalRow).join('')}`).join('')}</tbody></table></div></div>`:'';
   const openCard=x=>{ const f=S.surveyData.forms?.[x.id], n=svList(x.id,S.surveyData.answers).length; return `<div class="card" style="margin-bottom:12px"><h3>${esc(x.title)} <small>受付中</small></h3>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
       ${f?.formUrl?`<button class="btn primary sm" onclick="svCopy('${x.id}')">フォームのリンクをコピー</button><a class="btn sm" href="${esc(f.formUrl)}" target="_blank" rel="noopener">開く</a>`:'<span class="badge b-pause">フォームを準備中（5分ほどで出ます）</span>'}
@@ -1503,24 +1516,20 @@ function viewSurvey(){
   return head+open.map(openCard).join('')+`
   <div class="toolbar"><select class="inp" onchange="S.svRound=this.value;render()">${[...rounds].reverse().map(x=>`<option value="${x.id}" ${x.id===r.id?'selected':''}>${esc(x.title)}</option>`).join('')}</select>
     <select class="inp" style="width:auto" onchange="S.svCampus=this.value;render()"><option value="">全体（${all.length}件）</option>${CAMPUSES.map(c=>`<option value="${c}" ${C===c?'selected':''}>${c}（${svFilterCampus(all,c,byId).length}件）</option>`).join('')}</select>
-    <span style="font-size:13px;color:var(--muted)">${fmtDate(r.from)}〜${fmtDate(r.to)}・回答 ${list.length}件${tooFew?'':`（名前あり ${named}件）`}${unknown?`・校が分からない回答 ${unknown}件は校別に入りません`:''}</span><span style="flex:1"></span>
+    <span style="font-size:13px;color:var(--muted)">${fmtDate(r.from)}〜${fmtDate(r.to)}・回答 ${list.length}件${tooFew?'':`${named<list.length?`（名前あり ${named}件）`:''}`}${unknown?`・校が分からない回答 ${unknown}件は校別に入りません`:''}</span><span style="flex:1"></span>
     <button class="btn ghost sm danger" onclick="svDelete('${r.id}')">この回を削除</button></div>
   ${tooFew?`<div class="card" style="margin:14px 0"><div class="empty">${esc(C)}の回答は${list.length}件です。誰の回答か分からないよう、${SV_MIN_N}件未満の校は校別の結果を表示しません（全体の集計には入っています）。</div></div>`:`<div class="grid kpis">
-    ${tile('本音で話せる関係',`${svFmt(I.honest)}<small>/5</small>`,delta('honest'))}
-    ${tile('挑戦の連鎖',`${svFmt(I.challenge)}<small>/5</small>`,`新しい挑戦をした ${svFmt(I.challengeYes,'%')}${delta('challenge')?` ・ ${delta('challenge')}`:''}`)}
-    ${tile('利他の精神',svFmt(I.altruism,'%'),`貢献しよう・勝たせようと思える（目標80%）・ 相手を想った行動 ${svFmt(I.altruismAct,'%')}${delta('altruism')?` ・ ${delta('altruism')}`:''}`)}
-    ${tile('学び合い・協業',svFmt(I.learn,'%'),`経験の違う仲間から学べた（目標80%）・ 紹介・協業の相談 ${svFmt(I.contribYes,'%')}（目標30%）`)}
-    ${tile('自主交流',svFmt(I.meet,'%'),`授業・公式の飲み会以外で接点があった人${delta('meet')?` ・ ${delta('meet')}`:''}`)}
+    ${['A','B','C'].map(k=>tile(secs[k],svFmt(I[k],'<small>%</small>'),`${I.hit[k].n?`目標達成 ${I.hit[k].hit} / ${I.hit[k].n}項目`:'回答待ち'}${delta(k)?` ・ ${delta(k)}`:''}`)).join('')}
     ${tile('満足度',`${svFmt(I.sat)}<small>/5</small>`,`紹介意向 NPS ${svFmt(I.nps)}${delta('sat')?` ・ ${delta('sat')}`:''}`)}
     ${tile('継続意向',`${svFmt(I.cont)}<small>/5</small>`,delta('cont'))}
-  </div>`}
-  ${rounds.length>1?`<div class="card" style="margin-bottom:14px"><h3>回ごとの推移</h3><div class="tbl-wrap" style="border:0"><table><thead><tr><th>回</th><th class="r">回答</th><th class="r">本音</th><th class="r">挑戦</th><th class="r">利他</th><th class="r">交流</th><th class="r">満足</th><th class="r">NPS</th><th class="r">継続</th></tr></thead>
-    <tbody>${[...rounds].reverse().map(x=>{ const L=svShown(x.id), J=svTooFew(L,C)?{}:svIndicators(L); return `<tr class="row" onclick="S.svRound='${x.id}';render()" style="${x.id===r.id?'background:var(--blue-soft)':''}"><td><b>${esc(x.title)}</b></td><td class="r num">${L.length}</td><td class="r num">${svFmt(J.honest)}</td><td class="r num">${svFmt(J.challenge)}</td><td class="r num">${svFmt(J.altruism,'%')}</td><td class="r num">${svFmt(J.meet,'%')}</td><td class="r num">${svFmt(J.sat)}</td><td class="r num">${svFmt(J.nps)}</td><td class="r num">${svFmt(J.cont)}</td></tr>`; }).join('')}</tbody></table></div></div>`:''}
+  </div>${goalCard}`}
+  ${rounds.length>1?`<div class="card" style="margin-bottom:14px"><h3>回ごとの推移</h3><div class="tbl-wrap" style="border:0"><table><thead><tr><th>回</th><th class="r">回答</th><th class="r">本音</th><th class="r">挑戦</th><th class="r">人間力</th><th class="r">満足</th><th class="r">NPS</th><th class="r">継続</th></tr></thead>
+    <tbody>${[...rounds].reverse().map(x=>{ const L=svShown(x.id), J=svTooFew(L,C)?{}:svIndicators(L,x.questions); return `<tr class="row" onclick="S.svRound='${x.id}';render()" style="${x.id===r.id?'background:var(--blue-soft)':''}"><td><b>${esc(x.title)}</b></td><td class="r num">${L.length}</td><td class="r num">${svFmt(J.A,'%')}</td><td class="r num">${svFmt(J.B,'%')}</td><td class="r num">${svFmt(J.C,'%')}</td><td class="r num">${svFmt(J.sat)}</td><td class="r num">${svFmt(J.nps)}</td><td class="r num">${svFmt(J.cont)}</td></tr>`; }).join('')}</tbody></table></div></div>`:''}
   ${tooFew?'':`<div class="card" style="margin-bottom:14px"><h3>回答者ごとの回答 <small>行を押すと全問の回答が見られます</small></h3>
     ${list.length?`<div class="tbl-wrap" style="border:0"><table><thead><tr><th>名前</th><th>回答日時</th><th class="r">満足</th><th class="r">紹介</th><th class="r">継続</th></tr></thead><tbody>
       ${list.map((x,i)=>`<tr class="row" onclick="svOpenAnswer('${r.id}',${i})"><td><span class="nm">${esc(svName(x))}</span></td><td class="num">${esc(fmtDT(x.at))}</td><td class="r num">${svFmt(x.a?.q14)}</td><td class="r num">${svFmt(x.a?.q16)}</td><td class="r num">${svFmt(x.a?.q20)}</td></tr>`).join('')}
     </tbody></table></div>`:'<div class="empty">まだ回答がありません</div>'}</div>`}
-  ${list.length&&!tooFew?Object.keys(SV_SECS).map(sec=>`<div class="card" style="margin-bottom:14px"><h3>${SV_SECS[sec]}</h3>${(r.questions||[]).map((q,i)=>q.sec===sec?svQuestionBlock(q,list,i+1):'').join('')}</div>`).join(''):''}`;
+  ${list.length&&!tooFew?Object.keys(secs).map(sec=>`<div class="card" style="margin-bottom:14px"><h3>${esc(secs[sec])}</h3>${(r.questions||[]).map((q,i)=>q.sec===sec?svQuestionBlock(q,list,i+1):'').join('')}</div>`).join(''):''}`;
 }
 function svOpenAnswer(rid,i){
   const r=S.survey.rounds.find(x=>x.id===rid), x=svShown(rid)[i];
@@ -1543,7 +1552,7 @@ async function saveSurvey(){
   const title=document.getElementById('sv-title').value.trim(), to=document.getElementById('sv-to').value;
   if(!title) return toast('名前を入力してください',true);
   if(!to||to<todayStr()) return toast('締切を確認してください',true);
-  const rec={id:uid(),title,from:todayStr(),to,questions:clone(SV_QUESTIONS),createdAt:new Date().toISOString(),createdBy:S.userEmail||''};
+  const rec={id:uid(),title,from:todayStr(),to,sections:{...SV_SECS},questions:clone(SV_QUESTIONS),createdAt:new Date().toISOString(),createdBy:S.userEmail||''};
   S.survey.rounds.push(rec); S.svRound=rec.id;
   if(DEMO) (S.surveyData.forms=S.surveyData.forms||{})[rec.id]={formUrl:'https://forms.gle/demo'};
   await run(()=>Store.saveSetting('survey'),'作成しました。フォームは5分ほどで用意されます'); closeModal(); render();
@@ -2611,10 +2620,10 @@ function demoSeed(){
   const pick=cs.filter(c=>c.kind==='student'&&c.status==='契約中').slice(0,5), ans={}; pick.slice(0,4).forEach((c,i)=>{ ans[c.id]={at:'2026-11-01T00:00:00Z',no:c.studentNo||'',a:{ev1:i===3?'欠席':'出席',ev2:'欠席',ev3:i%2?'出席':'欠席',ev4:'出席'}}; });
   const attendance={rounds:[{id:'rd1',title:'出欠（デモ）',from:dAt(-1),to:dAt(90),eventIds:['ev1','ev2','ev3','ev4'],createdAt:'2026-11-01T00:00:00Z'}]};
   const attendanceData={forms:{rd1:{formUrl:'https://forms.gle/demo'}},answers:{rd1:ans}};
-  const svAns=(c,i,bump)=>({at:`2026-${bump?'11':'08'}-0${(i%8)+1}T09:00:00Z`,cid:c?c.id:'',no:c?.studentNo||'',name:c?.name||'',a:{q1:3+(i+bump)%3,q2:4,q3:3+i%3,q4:2+(i+bump)%4,q5:4+bump%2,q6:i%3?'はい':'いいえ',q7:'はい',q8:3+i%3,q9:(i+bump)%2?'はい':'いいえ',q10:i%4===0?'成果を共有していない':4+i%2,q11:5,q12:4,q13:i%2?'はい':'いいえ',q22:(i+bump)%3?'はい':'いいえ',q14:3+(i+bump)%3,q15:i%2?'仲間と本音で話せるのが良いです':'',q16:6+(i+bump*2)%5,q17:'',q18:i===1?'紹介営業の実践会':'',q19:i===2?'開催日を早めに知りたい':'',q20:4+i%2,q21:i%2?['本音で話せる仲間','営業スキルの向上']:['紹介・協業の機会']}});
+  const svAns=(c,i,bump)=>({at:`2026-${bump?'11':'08'}-0${(i%8)+1}T09:00:00Z`,cid:c?c.id:'',no:c?.studentNo||'',name:c?.name||'',a:{q1:3+(i+bump)%3,q2:4,q3:3+i%3,q4:2+(i+bump)%4,q5:4+bump%2,q6:i%3?'はい':'いいえ',q7:'はい',q8:3+i%3,q9:(i+bump)%2?'はい':'いいえ',q23:4+i%2,q24:3+(i+bump)%3,q25:i===2&&!bump?'いいえ':'はい',q26:3+i%3,q13:i%2?'はい':'いいえ',q22:(i+bump)%3?'はい':'いいえ',q14:3+(i+bump)%3,q15:i%2?'仲間と本音で話せるのが良いです':'',q16:6+(i+bump*2)%5,q17:'',q18:i===1?'紹介営業の実践会':'',q19:i===2?'開催日を早めに知りたい':'',q20:4+i%2,q21:i%2?['本音で話せる仲間','営業スキルの向上']:['紹介・協業の機会']}});
   const svS=cs.filter(c=>c.kind==='student'&&c.status==='契約中').slice(0,6);
   const survey={rounds:[{id:'sv1',title:'2026年8月アンケート',from:'2026-08-01',to:'2026-08-15',questions:SV_QUESTIONS,createdAt:'2026-08-01T00:00:00Z'},{id:'sv2',title:'2026年11月アンケート',from:dAt(-3),to:dAt(10),questions:SV_QUESTIONS,createdAt:'2026-11-01T00:00:00Z'}]};
-  const surveyData={forms:{sv1:{formUrl:'https://forms.gle/demo',closed:true},sv2:{formUrl:'https://forms.gle/demo'}},answers:{sv1:svS.map((c,i)=>svAns(i<3?c:null,i,0)),sv2:svS.map((c,i)=>svAns(i<4?c:null,i,1))}};
+  const surveyData={forms:{sv1:{formUrl:'https://forms.gle/demo',closed:true},sv2:{formUrl:'https://forms.gle/demo'}},answers:{sv1:svS.map((c,i)=>svAns(c,i,0)),sv2:svS.map((c,i)=>svAns(c,i,1))}};
   const appr=n=>({id:uid(),name:n,approved:true,approvedAt:'2026-06-01',payable:true,note:'',createdAt:'2026-06-01'});
   const trainings=[{id:uid(),company:'株式会社サンプル商事',title:'新人営業研修（2日間）',date:m0+'-12',month:m0,amount:330000,paidDate:'',note:''}];
   return {customers:cs,payments:ps,master:M,goals,marketing,expenses,trainings,referral:{referrers:[appr('Aさん'),appr('Bさん'),appr('Cさん')],months:{},baseDay:'end',log:[]},attendance,attendanceData,survey,surveyData};
