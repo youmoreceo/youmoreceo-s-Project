@@ -1751,6 +1751,11 @@ function rfSnapshot(ym,ctx,by,at){
 }
 // キーマンのうち、在籍の紹介が6人以上になった人（サポートメンバーへ移す対象）
 function rfPromotions(keyman,rows){ return keyman.filter(k=>rows.some(x=>rfNorm(x.name)===rfNorm(k.name) && x.count>=RF_MIN)); }
+// 紹介の契約率（これまでの累計）＝ 契約した人 ÷ 紹介した人。契約後に退会した人も契約に数え、検討中・見送りの人も紹介した人に入れる
+function rfConv(list){
+  const all=list.length, won=list.filter(c=>c.kind!=='lead').length, lost=list.filter(c=>c.kind==='lead'&&c.stage==='見送り').length;
+  return {all,won,lost,open:all-won-lost,rate:all?Math.round(won/all*100):null};
+}
 // #endregion referral-core
 
 const rfCtx = () => ({customers:S.customers,referrers:S.referral.referrers,baseDay:S.referral.baseDay,cur:curYM()});
@@ -1835,6 +1840,7 @@ function viewReferral(){
   const ym=S.rfMonth, R=rfResult(ym), admin=rfAdmin(), cur=curYM();
   const rows=[...R.rows].sort((a,b)=>b.fee-a.fee||b.count-a.count||a.name.localeCompare(b.name,'ja'));
   const unlinked=S.customers.filter(c=>c.referrer&&!c.referrerId&&!rfIsOperator(c.referrer));
+  const convAll=rfConv(S.customers.filter(c=>c.referrerId&&rfById(c.referrerId)));
   const canConfirm=admin&&!R.confirmed&&R.base<=todayStr();
   const paidCell=x=>!x.included?'—':!R.confirmed?'<span style="color:var(--faint)">確定後に管理</span>':admin?`<select class="inp" style="width:auto;padding:4px 8px" onclick="event.stopPropagation()" onchange="rfSetPaid('${ym}','${x.referrerId}',this.value)">${['未払い','支払済み'].map(s=>`<option ${x.paid===s?'selected':''}>${s}</option>`).join('')}</select>`:`<span class="badge ${x.paid==='支払済み'?'b-on':'b-pause'}">${esc(x.paid)}</span>`;
   const kp=(l,v,s)=>`<div class="card kpi"><div class="l">${l}</div><div class="v">${v}</div>${s?`<div class="s">${s}</div>`:''}</div>`;
@@ -1858,12 +1864,14 @@ function viewReferral(){
     ${kp('紹介者の人数',`${R.rows.filter(x=>x.count>0).length}<small>人</small>`,`在籍の紹介生徒がいる人（登録 ${R.rows.length}人）`)}
     ${kp('報酬支払対象者数',`${R.rows.filter(x=>x.included).length}<small>人</small>`,'承認済みで6人以上')}
     ${kp('紹介経由の在籍生徒数',`${R.enrolled}<small>人</small>`)}
+    ${kp('紹介の契約率（累計）',convAll.rate==null?'—':`${convAll.rate}<small>%</small>`,`紹介 ${convAll.all}人 → 契約 ${convAll.won}人${convRest(convAll)?`（${convRest(convAll)}）`:''}`)}
   </div>
   <div class="tbl-wrap resp"><table>
-    <thead><tr><th>紹介者名</th><th class="r">在籍紹介人数</th><th class="r">月額紹介FEE</th><th>状態</th><th>承認</th><th>支払状況</th></tr></thead>
-    <tbody>${rows.length?rows.map(x=>`<tr class="row" onclick="rfOpen('${x.referrerId}')"><td><span class="nm">${esc(x.name)}</span>${rfIsSupport(x.name)?'<small>サポートメンバー</small>':''}</td><td class="r num">${x.count}人</td><td class="r num">${yen(x.fee)}</td><td>${rfBadge(x)}</td><td>${x.approved?'<span class="badge b-on">承認済み</span>':'<span class="badge b-end">未承認</span>'}</td><td>${paidCell(x)}</td></tr>`).join(''):'<tr><td colspan="6" style="text-align:center;color:var(--faint);padding:24px">紹介者はまだいません</td></tr>'}</tbody>
+    <thead><tr><th>紹介者名</th><th class="r">紹介（累計）</th><th class="r">契約（累計）</th><th class="r">契約率</th><th class="r">在籍紹介人数</th><th class="r">月額紹介FEE</th><th>状態</th><th>承認</th><th>支払状況</th></tr></thead>
+    <tbody>${rows.length?rows.map(x=>`<tr class="row" onclick="rfOpen('${x.referrerId}')"><td><span class="nm">${esc(x.name)}</span>${rfIsSupport(x.name)?'<small>サポートメンバー</small>':''}</td>${(v=>`<td class="r num">${v.all}人${convRest(v)?`<small>${convRest(v)}</small>`:''}</td><td class="r num">${v.won}人</td><td class="r num">${convRate(v)}</td>`)(rfConvOf(x.referrerId))}<td class="r num">${x.count}人</td><td class="r num">${yen(x.fee)}</td><td>${rfBadge(x)}</td><td>${x.approved?'<span class="badge b-on">承認済み</span>':'<span class="badge b-end">未承認</span>'}</td><td>${paidCell(x)}</td></tr>`).join(''):'<tr><td colspan="9" style="text-align:center;color:var(--faint);padding:24px">紹介者はまだいません</td></tr>'}</tbody>
   </table></div>
-  <div class="cards">${rows.map(x=>`<div class="mcard" onclick="rfOpen('${x.referrerId}')"><div class="top"><b>${esc(x.name)}</b>${rfBadge(x)}</div><div class="meta">在籍 ${x.count}人 ・ ${x.approved?'承認済み':'未承認'}${rfIsSupport(x.name)?' ・ サポートメンバー':''}</div><div class="foot"><b class="num">${yen(x.fee)}</b><span>${paidCell(x)}</span></div></div>`).join('')}</div>
+  <div class="cards">${rows.map(x=>`<div class="mcard" onclick="rfOpen('${x.referrerId}')"><div class="top"><b>${esc(x.name)}</b>${rfBadge(x)}</div><div class="meta">${(v=>`紹介 ${v.all}人 → 契約 ${v.won}人（契約率 ${v.rate==null?'—':v.rate+'%'}）`)(rfConvOf(x.referrerId))}<br>在籍 ${x.count}人 ・ ${x.approved?'承認済み':'未承認'}${rfIsSupport(x.name)?' ・ サポートメンバー':''}</div><div class="foot"><b class="num">${yen(x.fee)}</b><span>${paidCell(x)}</span></div></div>`).join('')}</div>
+  <p class="hint" style="margin-top:8px">契約率 ＝ 契約した人 ÷ 紹介した人（これまでの累計。月を切り替えても変わりません）。まだ検討中の人と見送りの人も「紹介した人」に入ります。契約後に退会した人も契約に数えます。</p>
   <div class="card" style="margin-top:14px"><h3>計算ルール</h3>
     <p class="hint">1〜5人は0円／6人に達すると1人目から10人目まで各¥5,000／11〜15人目は各¥7,500／16人目以降は各¥10,000（毎月）。数えるのは、その月に決済がある生徒（入会した月の次の月から退会した月まで。休止の月は除く。月の途中で退会しても、その月は数えます）。売上に含めない生徒（0期生など）は数えません。運営（岡部・石田）の紹介は対象外です。</p>
     <div class="fl" style="margin-top:12px;max-width:260px"><label>計算基準日</label><select class="inp" ${admin?'':'disabled'} onchange="rfSetBaseDay(this.value)">${[['end','毎月 月末'],...Array.from({length:28},(_,i)=>[String(i+1),`毎月 ${i+1}日`])].map(([v,l])=>`<option value="${v}" ${String(S.referral.baseDay||'end')===v?'selected':''}>${l}</option>`).join('')}</select><div class="hint">この日になると、その月の紹介FEEを確定できます（人数はその月に決済があるかで数えます）。確定済みの月には影響しません。</div></div>
@@ -1873,7 +1881,7 @@ function viewReferral(){
 function viewRfDetail(id){
   const r=rfById(id), admin=rfAdmin(), cur=curYM();
   const live=rfComputeMonth(cur,rfCtx()).rows.find(a=>a.referrerId===id);
-  const mine=S.customers.filter(c=>c.referrerId===id);
+  const mine=S.customers.filter(c=>c.referrerId===id), conv=rfConv(mine);
   const studs=mine.filter(c=>c.kind!=='lead'), left=studs.filter(c=>c.status==='契約終了');
   const inNow=new Set(live.students.map(s=>s.id));
   const state=c=>c.kind==='lead'?'<span class="badge b-blue">見込み</span>':inNow.has(c.id)?'<span class="badge b-on">在籍</span>':(c.status==='契約中'&&!c.noSales&&c.startDate&&c.startDate.slice(0,7)>=cur)?'<span class="badge b-blue">来月から数える</span>':inNow.has(c.id)?'<span class="badge b-on">在籍</span>':c.status==='契約終了'?'<span class="badge b-end">退会</span>':c.noSales?'<span class="badge b-end">対象外（売上なし）</span>':c.status==='休止中'?'<span class="badge b-pause">休止中</span>':'<span class="badge b-end">対象外</span>';
@@ -1884,6 +1892,7 @@ function viewRfDetail(id){
   <div class="head"><div><button class="btn ghost sm" onclick="rfOpen('')">‹ 紹介FEE管理に戻る</button><h2 style="margin-top:6px">${esc(r.name)}</h2><p>${rfBadge(live)}${rfIsSupport(r.name)?' <span class="badge b-blue">サポートメンバー</span>':''}</p></div>
     ${admin?`<div style="display:flex;gap:8px"><button class="btn" onclick="rfRename('${id}')">名前を変更</button>${Object.values(S.referral.months).some(M=>M.rows.some(a=>a.referrerId===id))?'<span class="hint" style="align-self:center">確定済みの履歴があるので削除できません</span>':`<button class="btn danger" onclick="rfDelete('${id}')">削除</button>`}</div>`:''}</div>
   <div class="grid kpis">
+    <div class="card kpi"><div class="l">契約率（累計）</div><div class="v">${conv.rate==null?'—':`${conv.rate}<small>%</small>`}</div><div class="s">紹介 ${conv.all}人 → 契約 ${conv.won}人${convRest(conv)?`（${convRest(conv)}）`:''}</div></div>
     <div class="card kpi"><div class="l">現在の在籍紹介人数</div><div class="v">${live.count}<small>人</small></div></div>
     <div class="card kpi"><div class="l">退会した紹介生徒数</div><div class="v">${left.length}<small>人</small></div></div>
     <div class="card kpi"><div class="l">現在の月額紹介FEE</div><div class="v">${yen(live.fee)}</div><div class="s">${live.fee&&!live.payable?'試算（支払予定には含みません）':''}</div></div>
@@ -2008,7 +2017,10 @@ function mkInFY(key,fy){
   const list=key==='keyman'?[...S.marketing.keyman,...S.marketing.support.filter(x=>x.keymanAt).map(x=>({addedAt:x.keymanAt}))]:S.marketing[key];
   return list.filter(x=>{ const d=key==='seminars'?x.date:(x.addedAt||''); return d && ms.includes(d.slice(0,7)); }).length;
 }
-const referCount = name => name ? S.customers.filter(c=>c.referrer===name).length : 0;
+const rfConvOf = rid => rfConv(S.customers.filter(c=>c.referrerId===rid));
+const rfConvByName = name => rfConv(S.customers.filter(c=>c.referrer&&rfNorm(c.referrer)===rfNorm(name)));
+const convRate = v => v.rate==null?'<span style="color:var(--faint)">—</span>':`<b>${v.rate}%</b>`;
+const convRest = v => [v.open?`検討中 ${v.open}`:'',v.lost?`見送り ${v.lost}`:''].filter(Boolean).join('・');
 function viewMarketing(){
   const t=S.mkTab, M=S.marketing;
   const cnt=k=>M[k].length;
@@ -2017,9 +2029,9 @@ function viewMarketing(){
     const km=MK_OWNED.includes(t), own=S.mkOwner;
     const rows=[...M[t]].filter(x=>!km||!own||x.owner===own).sort((a,b)=>(b.addedAt||'').localeCompare(a.addedAt||''));
     body=`${km?`<div class="toolbar"><div class="seg">${[['','全員'],...KEYMAN_OWNERS.map(o=>[o,o])].map(([v,l])=>`<button class="${own===v?'on':''}" onclick="S.mkOwner='${v}';render()">${l}<span class="n">${M[t].filter(x=>!v||x.owner===v).length}</span></button>`).join('')}</div></div>`:''}
-    <div class="tbl-wrap"><table><thead><tr><th>名前</th>${km?'<th>担当</th>':''}<th>業種</th><th class="r">紹介数</th>${t==='support'?'<th class="r">今月の報酬</th>':''}<th>登録日</th><th>備考</th><th></th></tr></thead><tbody>
-      ${rows.length?rows.map(x=>`<tr class="row" onclick="openMk('${t}','${x.id}')"><td><span class="nm">${esc(x.name)}</span></td>${km?`<td><span class="badge ${x.owner===KEYMAN_OWNERS[0]?'b-blue':'b-pause'}">${esc(x.owner||'未設定')}</span></td>`:''}<td>${esc(x.industry)||'—'}</td><td class="r num">${referCount(x.name)}名</td>${t==='support'?`<td class="r num"><b>${yen(rfMemberRow(x.name)?.fee)}</b><small>在籍 ${rfMemberRow(x.name)?.count||0}人${rfMemberRow(x.name)?.fee&&!rfMemberRow(x.name)?.payable?'・未承認':''}</small></td>`:''}<td class="num">${fmtDate(x.addedAt)}</td><td class="wrap" style="color:var(--muted);max-width:320px">${esc((x.note||'').slice(0,60))}</td><td class="r" style="width:40px"><button class="icon-btn" title="削除" onclick="event.stopPropagation();delMkRow('${t}','${x.id}')">🗑</button></td></tr>`).join(''):`<tr><td colspan="8"><div class="empty">まだ登録がありません</div></td></tr>`}
-    </tbody></table></div><p class="hint" style="margin-top:8px">${t==='support'?`今月の報酬は紹介FEEのルールで自動計算します（利益管理に反映）。`:''}紹介数＝生徒・見込み客の「紹介者」欄にこの名前が入っている人数（自動）。${t==='candidates'?'候補の詳細から「キーマンに昇格」でキーマンへ移せます。':''}${t==='keyman'?'在籍の紹介が6人以上になると、自動でサポートメンバーへ移ります。':''}</p>`;
+    <div class="tbl-wrap"><table><thead><tr><th>名前</th>${km?'<th>担当</th>':''}<th>業種</th><th class="r">紹介数</th><th class="r">契約</th><th class="r">契約率</th>${t==='support'?'<th class="r">今月の報酬</th>':''}<th>登録日</th><th>備考</th><th></th></tr></thead><tbody>
+      ${rows.length?rows.map(x=>`<tr class="row" onclick="openMk('${t}','${x.id}')"><td><span class="nm">${esc(x.name)}</span></td>${km?`<td><span class="badge ${x.owner===KEYMAN_OWNERS[0]?'b-blue':'b-pause'}">${esc(x.owner||'未設定')}</span></td>`:''}<td>${esc(x.industry)||'—'}</td>${(v=>`<td class="r num">${v.all}名${convRest(v)?`<small>${convRest(v)}</small>`:''}</td><td class="r num">${v.won}名</td><td class="r num">${convRate(v)}</td>`)(rfConvByName(x.name))}${t==='support'?`<td class="r num"><b>${yen(rfMemberRow(x.name)?.fee)}</b><small>在籍 ${rfMemberRow(x.name)?.count||0}人${rfMemberRow(x.name)?.fee&&!rfMemberRow(x.name)?.payable?'・未承認':''}</small></td>`:''}<td class="num">${fmtDate(x.addedAt)}</td><td class="wrap" style="color:var(--muted);max-width:320px">${esc((x.note||'').slice(0,60))}</td><td class="r" style="width:40px"><button class="icon-btn" title="削除" onclick="event.stopPropagation();delMkRow('${t}','${x.id}')">🗑</button></td></tr>`).join(''):`<tr><td colspan="10"><div class="empty">まだ登録がありません</div></td></tr>`}
+    </tbody></table></div><p class="hint" style="margin-top:8px">${t==='support'?`今月の報酬は紹介FEEのルールで自動計算します（利益管理に反映）。`:''}紹介数＝生徒・見込み客の「紹介者」欄にこの名前が入っている人数（自動）。契約率＝契約した人÷紹介した人（検討中・見送りも紹介に含む）。${t==='candidates'?'候補の詳細から「キーマンに昇格」でキーマンへ移せます。':''}${t==='keyman'?'在籍の紹介が6人以上になると、自動でサポートメンバーへ移ります。':''}</p>`;
   }
   if(t==='seminars'){
     const rows=[...M.seminars].sort((a,b)=>(b.date||'9999').localeCompare(a.date||'9999'));
@@ -2062,7 +2074,7 @@ function openMk(key,id){
       ${MK_OWNED.includes(key)?`<div class="fl"><label>誰の${key==='candidates'?'キーマン候補':'キーマン'}？</label><select class="inp" id="mk-owner">${KEYMAN_OWNERS.map(o=>`<option ${o===x.owner?'selected':''}>${o}</option>`).join('')}</select></div>`:''}
       <div class="fl"><label>業種</label><input class="inp" id="mk-industry" list="mk-ind" value="${esc(x.industry||'')}" placeholder="選択 or 入力"><datalist id="mk-ind">${S.master.industries.map(v=>`<option value="${esc(v)}">`).join('')}</datalist></div>
       ${f('addedAt','登録日',x.addedAt,'date')}
-      <div class="fl"><label>紹介数（自動）</label><div class="inp num" style="background:var(--surface2);display:flex;align-items:center">${referCount(x.name)}名</div></div>
+      <div class="fl"><label>紹介数（自動）</label><div class="inp num" style="background:var(--surface2);display:flex;align-items:center">${(v=>`${v.all}名（契約 ${v.won}名${v.rate==null?'':`・${v.rate}%`}）`)(rfConvByName(x.name))}</div></div>
       ${key==='support'?`<div class="fl w3"><label>報酬</label><div class="hint" style="margin-top:0">紹介FEEのルールで自動計算します。承認や内訳は「紹介FEE管理」で確認できます。</div></div>`:''}
       <div class="fl w3"><label>備考</label><textarea class="inp" id="mk-note">${esc(x.note||'')}</textarea></div></div>`;
   }
