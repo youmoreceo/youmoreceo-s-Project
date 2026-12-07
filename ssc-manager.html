@@ -250,6 +250,9 @@ tr.undecided td:first-child{box-shadow:inset 3px 0 0 var(--amber)}
 .goal-tbl input::placeholder{color:var(--faint)}
 .goal-tbl td.calc{font-weight:700;color:var(--heading);background:var(--surface2)}
 .goal-tbl tr.cur td{background:var(--blue-soft)}
+.goal-tbl .act{background:var(--surface2);color:var(--muted)}
+.goal-tbl th.act{color:var(--muted)}
+.goal-tbl td.act small{display:block;font-size:10px}
 .pct{font-family:var(--num);font-size:12px;font-weight:700}
 .pct.ok{color:var(--green)}.pct.mid{color:var(--amber)}.pct.low{color:var(--red)}
 
@@ -373,7 +376,7 @@ const S = {
   lf: { q:'', stage:'active' },
   sort: { k:'start', dir:-1 },
   payMonth: curYM(),
-  goalFY: fyOf(curYM()),
+  goalFY: fyOf(curYM()), goalCampus:'',
   marketing: { support:[], candidates:[], keyman:[], seminars:[], schools:[] },
   skStudent: '', skTerm: '',
   expenses: [],
@@ -467,7 +470,7 @@ const paidMonth = ym => S.payments.filter(p=>p.month===ym).reduce((a,p)=>a+(Numb
 const incomplete = c => CHECKS.filter(([k])=>!c.checks?.[k]).map(([,l])=>l);
 const orientCount = ym => S.customers.filter(c=>c.orientDate && c.orientDate.slice(0,7)===ym).length;
 // 営業KPIと同じ数え方のアポ実績（今日までに済んだもの＋手で足した分）
-const apoCount = ym => kpiActual(S.customers,[ym],todayStr(),S.goals).total.apo;
+const apoCount = ym => kpiActual(S.customers,[ym],todayStr(),kpiGoalsView([ym],'')).total.apo;
 const enrollCount = ym => students().filter(c=>c.startDate && c.startDate.slice(0,7)===ym).length;
 // 企業研修の売上（月額とは別）。month＝売上の月、paidDate＝入金日（空なら未入金）
 // 請求ベースは売上の月、入金ベースは入金した月で数える
@@ -476,8 +479,10 @@ const trainBill = ym => trainSum((S.trainings||[]).filter(t=>t.month===ym));
 const trainPaid = ym => trainSum((S.trainings||[]).filter(t=>t.paidDate && t.paidDate.slice(0,7)===ym));
 function mrr(){ const m=curYM(); return students().filter(c=>c.status==='契約中').reduce((a,c)=>a+(isPaused(c,m)?0:monthlyFee(c)),0); }
 // 校ごとの数字。全校の合計がダッシュボードの数字と一致するよう、校が分からないものは「未設定」に入れる
+// 人の校：所属校、なければ見込みの人は体験の回の校。分からなければ ''
+function campusKey(c){ const v=c?.campus||(c?.kind==='lead'?sessionOf(c.trialSession)?.campus:'')||''; return CAMPUSES.includes(v)?v:''; }
 function campusStats(m,fyM){
-  const keyOf=c=>{ const v=c?.campus||(c?.kind==='lead'?sessionOf(c.trialSession)?.campus:'')||''; return CAMPUSES.includes(v)?v:''; };
+  const keyOf=campusKey;
   const blank=campus=>({campus,on:0,pause:0,joined:0,left:0,mrr:0,bill:0,paid:0,fyBill:0,orient:0});
   const rows=[...CAMPUSES,''].map(blank), by=Object.fromEntries(rows.map(r=>[r.campus,r])), total=blank('合計');
   const add=(r,k,v=1)=>{ r[k]+=v; total[k]+=v; };
@@ -498,10 +503,10 @@ function campusStats(m,fyM){
 
 // ===================== データ層 =====================
 const Store = DEMO ? {
-  _k:'ssc_demo_v17',
+  _k:'ssc_demo_v18',
   _get(){ try{ return JSON.parse(localStorage.getItem(this._k)); }catch(e){ return null; } },
   _put(){ try{ localStorage.setItem(this._k, JSON.stringify({customers:S.customers,payments:S.payments,master:S.master,goals:S.goals,marketing:S.marketing,expenses:S.expenses,trainings:S.trainings,venues:S.venues,referral:S.referral,attendance:S.attendance,attendanceData:S.attendanceData,survey:S.survey,surveyData:S.surveyData})); }catch(e){} },
-  async load(){ const d=this._get()||demoSeed(); Object.assign(S,{customers:d.customers,payments:d.payments,master:{...clone(DEFAULT_MASTER),...d.master},goals:d.goals||{},marketing:{...S.marketing,...(d.marketing||{})},expenses:d.expenses||[],trainings:d.trainings||[],venues:d.venues||[],referral:{...S.referral,...(d.referral||{})},attendance:d.attendance||S.attendance,attendanceData:d.attendanceData||S.attendanceData,survey:d.survey||S.survey,surveyData:d.surveyData||S.surveyData}); this._put(); },
+  async load(){ const d=this._get()||demoSeed(); Object.assign(S,{customers:d.customers,payments:d.payments,master:{...clone(DEFAULT_MASTER),...d.master},goals:d.goals||{},marketing:{...S.marketing,...(d.marketing||{})},expenses:d.expenses||[],trainings:d.trainings||[],venues:d.venues||[],referral:{...S.referral,...(d.referral||{})},attendance:d.attendance||S.attendance,attendanceData:d.attendanceData||S.attendanceData,survey:d.survey||S.survey,surveyData:d.surveyData||S.surveyData}); migrateGoals(); this._put(); },
   async saveCustomer(c){ if(!c.id){ c.id=uid(); c._created=new Date().toISOString(); S.customers.push(c);} else { const i=S.customers.findIndex(x=>x.id===c.id); S.customers[i]=c; } this._put(); return c; },
   async deleteCustomer(id){ S.customers=S.customers.filter(c=>c.id!==id); S.payments=S.payments.filter(p=>p.customerId!==id); this._put(); },
   async savePayment(p){ if(!p.id){ p.id=uid(); S.payments.push(p);} this._put(); return p; },
@@ -520,6 +525,7 @@ const Store = DEMO ? {
     S.payments = p.data.map(r=>({...r.data, id:r.id}));
     s.data.forEach(r=>{ if(r.key==='master') S.master={...clone(DEFAULT_MASTER),...r.data}; if(r.key==='goals') S.goals=r.data||{}; if(r.key==='marketing') S.marketing={...S.marketing,...r.data}; if(r.key==='expenses') S.expenses=Array.isArray(r.data)?r.data:[]; if(r.key==='trainings') S.trainings=Array.isArray(r.data)?r.data:[]; if(r.key==='venues') S.venues=Array.isArray(r.data)?r.data:[]; if(r.key==='referral') S.referral={...S.referral,...r.data}; if(r.key==='attendance') S.attendance={rounds:[],...r.data}; if(r.key==='attendance_data') S.attendanceData={forms:{},answers:{},...r.data}; if(r.key==='survey') S.survey={rounds:[],...r.data}; if(r.key==='survey_data') S.surveyData={forms:{},answers:{},...r.data}; });
     if(migrateMaster()) await this.saveSetting('master');
+    if(migrateGoals()) await this.saveSetting('goals');
   },
   _strip(o){ const {id,_created,...d}=o; return d; },
   async saveCustomer(c){
@@ -547,6 +553,17 @@ const Store = DEMO ? {
   async saveSetting(key){ const {error}=await sb.from('ssc_settings').upsert({key,data:S[key],updated_at:new Date().toISOString()}); if(error) throw error; },
 };
 // 保存済みの設定に、後から決まった変更を一度だけ反映する
+// 目標は校ごとに持つ（goals[月].byCampus[校]）。校の区別がなかった頃の入学目標などは東京校の目標に移す（2026-12-07 本人の決定）
+const GOAL_CAMPUS_KEYS=['enroll','price','rate','sales','appo','kpi','adj'];
+function migrateGoals(){
+  let changed=false;
+  Object.values(S.goals||{}).forEach(g=>{
+    if(!g || g.byCampus) return;
+    const moved={}; GOAL_CAMPUS_KEYS.forEach(k=>{ if(g[k]!==undefined){ moved[k]=g[k]; delete g[k]; } });
+    if(Object.keys(moved).length){ g.byCampus={[CAMPUSES[0]]:moved}; changed=true; }
+  });
+  return changed;
+}
 function migrateMaster(){
   const M=S.master; M._mig=M._mig||[]; let changed=false;
   if(!M._mig.includes('industry-2026-10')){
@@ -884,7 +901,7 @@ function viewLeads(){
   const f=[all.length,reach(1),reach(3)];
   const fl=['見込み登録','アポイント','入学（契約）'];
   const m=curYM(), g=goalOf(m);
-  const who=c=>c.apoBy?esc(c.apoBy.split(' ')[0]):'<span class="badge b-pause">未設定</span>';
+  const who=c=>(c.apoBy?esc(c.apoBy.split(' ')[0]):'<span class="badge b-pause">未設定</span>')+(campusKey(c)?`<small>${esc(campusKey(c))}</small>`:'');
   return `
   <div class="head"><div><h2>アポイント・見込み</h2><p>アポイントから入学までを管理します。契約が決まったら「入学登録」で生徒一覧へ移ります。</p></div>
     <div class="head-actions"><button class="btn primary" onclick="openCustomer(null,'lead')">＋ アポイントを登録</button></div></div>
@@ -897,7 +914,7 @@ function viewLeads(){
   </div>
   ${undecided?`<div class="warn" style="margin:0 0 10px">⚠ アポイント日が未定の人が ${undecided}名 います（一覧の一番上・黄色の行）。決まったら入力してください。</div>`:''}
   <div class="tbl-wrap resp"><table>
-    <thead><tr><th>アポイント日</th><th>氏名</th><th>担当</th><th>ステージ</th><th>紹介者</th><th>経路</th><th>体験日</th><th>メモ</th><th></th></tr></thead>
+    <thead><tr><th>アポイント日</th><th>氏名</th><th>担当・校</th><th>ステージ</th><th>紹介者</th><th>経路</th><th>体験日</th><th>メモ</th><th></th></tr></thead>
     <tbody>${rows.length?rows.map(c=>`<tr class="row ${noApo(c)?'undecided':''}" onclick="openCustomer('${c.id}')">
       <td class="num">${c.orientDate?fmtDate(c.orientDate):'<span style="color:var(--faint)">—</span>'}${c.orientTime?`<small>${esc(c.orientTime)}</small>`:''}</td>
       <td><span class="nm">${esc(c.name)}</span><small>${esc(c.company||'')}</small></td>
@@ -1099,57 +1116,88 @@ const kpiRate = (won,apo) => apo ? Math.round(won/apo*100) : null;
 // #endregion sales-kpi-core
 
 let goalTimer;
-// 単価・契約率は「入力した月以降に引き継ぐ」。その月より前で一番近い入力値を返す
-function goalCarry(m,k){
+// 校の目標（goals[月].byCampus[校]）。cp が '' なら全体
+const goalCp = (m,cp) => S.goals[m]?.byCampus?.[cp] || {};
+// 単価・契約率は「入力した月以降に引き継ぐ」。その校で、その月より前で一番近い入力値を返す
+function goalCarry(m,k,cp){
   let best=null;
-  for(const key in S.goals){ const v=S.goals[key]?.[k]; if(key<=m && v!==''&&v!=null && (!best||key>best)) best=key; }
-  return best ? Number(S.goals[best][k]) : null;
+  for(const key in S.goals){ const v=goalCp(key,cp)[k]; if(key<=m && v!==''&&v!=null && (!best||key>best)) best=key; }
+  return best ? Number(goalCp(best,cp)[k]) : null;
 }
-// 月の目標（売上＝単価×入学目標、アポイント＝入学目標÷契約率 を自動計算）
-function goalOf(m){
-  const g=S.goals[m]||{}, n=v=>Number(v)||0;
-  const price=goalCarry(m,'price'), rate=goalCarry(m,'rate'), enroll=n(g.enroll);
+// 月の目標（売上＝単価×入学目標、アポイント＝入学目標÷契約率 を自動計算）。全体は2校の合計
+function goalOf(m,cp=''){
+  const top=S.goals[m]||{}, n=v=>Number(v)||0, extra={keyman:n(top.keyman), seminar:n(top.seminar), note:top.note||''};
+  if(!cp){
+    const G=CAMPUSES.map(c=>goalOf(m,c)), sum=k=>G.reduce((a,g)=>a+g[k],0);
+    return {price:null, rate:null, enroll:sum('enroll'), sales:sum('sales'), appo:sum('appo'), ...extra};
+  }
+  const g=goalCp(m,cp), price=goalCarry(m,'price',cp), rate=goalCarry(m,'rate',cp), enroll=n(g.enroll);
   return {
     price, rate, enroll,
     sales: price!=null && enroll ? price*enroll : n(g.sales),
     appo: rate && enroll ? Math.ceil(enroll*100/rate) : n(g.appo),
-    keyman:n(g.keyman), seminar:n(g.seminar), note:g.note||'',
+    ...extra,
   };
 }
 // 月額制なので、入学目標を積み上げた「合計人数」と、その人数分の「単月合計入金」を出す
 // （各月の入学者はその月の単価で続く想定。退会は見込まない）
-function goalCum(m){
+function goalCum(m,cp=''){
   let people=0, monthly=0;
-  Object.keys(S.goals).filter(k=>k<=m).sort().forEach(k=>{ const g=goalOf(k); people+=g.enroll; monthly+=g.sales; });
+  Object.keys(S.goals).filter(k=>k<=m).sort().forEach(k=>{ const g=goalOf(k,cp); people+=g.enroll; monthly+=g.sales; });
   return {people, monthly};
 }
-function goalKpis(fy){
-  const ms=fyMonths(fy), G=ms.map(goalOf), sum=k=>G.reduce((a,g)=>a+g[k],0);
-  // 売上目標は「単価×入学数」なので、実績もその月に入学した人の月額で比べる
-  const bill=ms.reduce((a,m)=>a+students().filter(c=>c.startDate?.slice(0,7)===m).reduce((x,c)=>x+monthlyFee(c),0)+trainBill(m),0), or=ms.reduce((a,m)=>a+apoCount(m),0), en=ms.reduce((a,m)=>a+enrollCount(m),0);
+// 実際の数字（その月の在籍・休止・月額の請求・入学）。cp が '' なら全員（校が未設定の人も入る）
+function goalActual(m,cp=''){
+  const st=students().filter(c=>!cp||campusKey(c)===cp), inM=c=>c.startDate && c.startDate.slice(0,7)<=m && (!endYM(c)||endYM(c)>=m);
+  const live=st.filter(inM);
+  return { on:live.filter(c=>!isPaused(c,m)).length, pause:live.filter(c=>isPaused(c,m)).length,
+    bill:st.reduce((a,c)=>a+billOf(c,m),0), joined:st.filter(c=>c.startDate?.slice(0,7)===m).length };
+}
+function goalKpis(fy,cp=''){
+  const ms=fyMonths(fy), G=ms.map(m=>goalOf(m,cp)), sum=k=>G.reduce((a,g)=>a+g[k],0), inCp=c=>!cp||campusKey(c)===cp;
+  // 売上目標は「単価×入学数」なので、実績もその月に入学した人の月額で比べる（企業研修は全体にだけ入る）
+  const bill=ms.reduce((a,m)=>a+students().filter(c=>inCp(c)&&c.startDate?.slice(0,7)===m).reduce((x,c)=>x+monthlyFee(c),0)+(cp?0:trainBill(m)),0);
+  const or=kpiActual(S.customers.filter(inCp),ms,todayStr(),kpiGoalsView(ms,cp)).total.apo, en=ms.reduce((a,m)=>a+goalActual(m,cp).joined,0);
   const gs=sum('sales'), ga=sum('appo'), ge=sum('enroll');
-  const yearIn=ms.reduce((a,m)=>a+goalCum(m).monthly,0), last=goalCum(ms[11]);
+  const yearIn=ms.reduce((a,m)=>a+goalCum(m,cp).monthly,0), last=goalCum(ms[11],cp), now=goalActual(curYM(),cp);
   const bar=(a,b)=>`<div class="bar ${b&&a>=b?'ok':''}"><i style="width:${b?Math.min(100,a/b*100):0}%"></i></div>`;
   return `
-    <div class="card kpi"><div class="l">年間売上目標</div><div class="v num">${yen(gs)}</div><div class="s">実績（入学者の月額＋企業研修） ${yen(bill)}（${pct(bill,gs)??'—'}%）</div>${bar(bill,gs)}</div>
+    <div class="card kpi"><div class="l">年間売上目標</div><div class="v num">${yen(gs)}</div><div class="s">実績（入学者の月額${cp?'':'＋企業研修'}） ${yen(bill)}（${pct(bill,gs)??'—'}%）</div>${bar(bill,gs)}</div>
     <div class="card kpi"><div class="l">年間入金目標（月額の積み上げ）</div><div class="v num">${yen(yearIn)}</div><div class="s">8月時点 ${last.people}名・月 ${yen(last.monthly)}</div></div>
+    <div class="card kpi"><div class="l">今の在籍</div><div class="v">${now.on}<small>名</small></div><div class="s">${now.pause?`休止 ${now.pause}名 ・ `:''}今月の請求 ${yen(now.bill)}</div></div>
     <div class="card kpi"><div class="l">入学目標</div><div class="v">${ge}<small>名</small></div><div class="s">実績 ${en}名（${pct(en,ge)??'—'}%）</div>${bar(en,ge)}</div>
     <div class="card kpi"><div class="l">アポイント目標</div><div class="v">${ga}<small>件</small></div><div class="s">実績 ${or}件（${pct(or,ga)??'—'}%）</div>${bar(or,ga)}</div>
-    <div class="card kpi"><div class="l">キーマン目標</div><div class="v">${sum('keyman')}<small>人</small></div><div class="s">獲得 ${mkInFY('keyman',fy)}人（${pct(mkInFY('keyman',fy),sum('keyman'))??'—'}%）</div>${bar(mkInFY('keyman',fy),sum('keyman'))}</div>
-    <div class="card kpi"><div class="l">セミナー獲得目標</div><div class="v">${sum('seminar')}<small>件</small></div><div class="s">獲得 ${mkInFY('seminars',fy)}件（${pct(mkInFY('seminars',fy),sum('seminar'))??'—'}%）</div>${bar(mkInFY('seminars',fy),sum('seminar'))}</div>`;
+    ${cp?'':`<div class="card kpi"><div class="l">キーマン目標</div><div class="v">${sum('keyman')}<small>人</small></div><div class="s">獲得 ${mkInFY('keyman',fy)}人（${pct(mkInFY('keyman',fy),sum('keyman'))??'—'}%）</div>${bar(mkInFY('keyman',fy),sum('keyman'))}</div>
+    <div class="card kpi"><div class="l">セミナー獲得目標</div><div class="v">${sum('seminar')}<small>件</small></div><div class="s">獲得 ${mkInFY('seminars',fy)}件（${pct(mkInFY('seminars',fy),sum('seminar'))??'—'}%）</div>${bar(mkInFY('seminars',fy),sum('seminar'))}</div>`}`;
 }
+// 営業KPIの目標・手入力分を、校（'' なら2校の合計）について月ごとにまとめる
+function kpiGoalsView(months,cp){
+  const out={}, cps=cp?[cp]:CAMPUSES;
+  months.forEach(m=>{
+    const kpi={}, adj={};
+    cps.forEach(c=>{ const g=goalCp(m,c);
+      Object.entries(g.kpi||{}).forEach(([p,v])=>{ const o=kpi[p]=kpi[p]||{}; ['apo','won'].forEach(f=>{ if(v?.[f]!==''&&v?.[f]!=null) o[f]=(Number(o[f])||0)+(Number(v[f])||0); }); });
+      Object.entries(g.adj||{}).forEach(([k,v])=>{ const o=adj[k]=adj[k]||{}; ['apo','won'].forEach(f=>{ o[f]=(Number(o[f])||0)+(Number(v?.[f])||0); }); });
+    });
+    out[m]={kpi,adj};
+  });
+  return out;
+}
+const isFyOr = cp => !cp; // 全体は2校の合計なので入力しない
 function kpiCard(fy){
   const ms=fyMonths(fy);
   if(S.kpiM!=='fy' && !ms.includes(S.kpiM)) S.kpiM=ms.includes(curYM())?curYM():'fy';
-  const m=S.kpiM, isFy=m==='fy', months=isFy?ms:[m], A=kpiActual(S.customers,months,todayStr(),S.goals), T=kpiTarget(months,S.goals);
+  const cp=S.goalCampus||'', ro=isFyOr(cp), m=S.kpiM, isFy=m==='fy', months=isFy?ms:[m], GV=kpiGoalsView(months,cp), pool=S.customers.filter(c=>!cp||campusKey(c)===cp);
+  const A=kpiActual(pool,months,todayStr(),GV), T=kpiTarget(months,GV);
+  const noCp=cp?0:S.customers.filter(c=>!c.noSales&&!campusKey(c)&&(()=>{ const a=kpiApoDate(c); return (a&&a<=todayStr()&&months.includes(a.slice(0,7)))||(c.kind!=='lead'&&c.startDate&&months.includes(c.startDate.slice(0,7))); })()).length;
   const dash='<span style="color:var(--faint)">—</span>', p100=(a,b)=>b?`${Math.round(a/b*100)}%`:dash, rt=(w,a)=>{ const v=kpiRate(w,a); return v==null?dash:v+'%'; };
-  const tIn=(p,f)=>{ const v=S.goals[m]?.kpi?.[p]?.[f]; return isFy?`<b>${T[p].set?T[p][f]:'—'}</b>`:`<input type="number" min="0" value="${esc(v??'')}" placeholder="—" onchange="setKpi('${m}','kpi','${p}','${f}',this.value)">`; };
+  const tIn=(p,f)=>{ const v=goalCp(m,cp).kpi?.[p]?.[f]; return isFy||ro?`<b>${T[p].set?T[p][f]:'—'}</b>`:`<input type="number" min="0" value="${esc(v??'')}" placeholder="—" onchange="setKpi('${m}','kpi','${p}','${f}',this.value)">`; };
   const tot={apo:KPI_PEOPLE.reduce((a,p)=>a+T[p].apo,0),won:KPI_PEOPLE.reduce((a,p)=>a+T[p].won,0)}, anyT=KPI_PEOPLE.some(p=>T[p].set);
-  const pRow=(p,label,tA,tW,act,inp)=>`<tr${inp?'':' style="font-weight:700"'}><td>${label}</td><td class="r">${tA}</td><td class="r num">${act.apo}</td><td class="r num">${p100(act.apo,inp?(isFy?T[p].apo:Number(S.goals[m]?.kpi?.[p]?.apo)||0):tot.apo)}</td><td class="r">${tW}</td><td class="r num">${act.won}</td><td class="r num">${p100(act.won,inp?(isFy?T[p].won:Number(S.goals[m]?.kpi?.[p]?.won)||0):tot.won)}</td><td class="r num"><b>${rt(act.won,act.apo)}</b></td></tr>`;
-  const un=A.by['未設定'], unsetList=S.customers.filter(c=>!c.noSales&&kpiWho(c)==='未設定'&&((()=>{ const a=kpiApoDate(c); return a&&a<=todayStr()&&months.includes(a.slice(0,7)); })()||(c.kind!=='lead'&&c.startDate&&months.includes(c.startDate.slice(0,7)))));
-  const adjIn=(p,k,f)=>{ const v=S.goals[m]?.adj?.[p+'|'+k]?.[f]; return `<input type="number" min="0" value="${esc(v??'')}" placeholder="0" onchange="setKpi('${m}','adj','${p}|${k}','${f}',this.value)">`; };
-  const adjN=months.reduce((a,x)=>a+Object.values(S.goals[x]?.adj||{}).reduce((b,v)=>b+(Number(v?.apo)||0)+(Number(v?.won)||0),0),0);
-  return `<div class="card" style="margin-bottom:14px" id="kpi-card"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><h3 style="margin:0">営業KPI <small>アポイント → 契約</small></h3><span style="flex:1"></span>
+  const pRow=(p,label,tA,tW,act,inp)=>`<tr${inp?'':' style="font-weight:700"'}><td>${label}</td><td class="r">${tA}</td><td class="r num">${act.apo}</td><td class="r num">${p100(act.apo,inp?T[p].apo:tot.apo)}</td><td class="r">${tW}</td><td class="r num">${act.won}</td><td class="r num">${p100(act.won,inp?T[p].won:tot.won)}</td><td class="r num"><b>${rt(act.won,act.apo)}</b></td></tr>`;
+  const un=A.by['未設定'], unsetList=pool.filter(c=>!c.noSales&&kpiWho(c)==='未設定'&&((()=>{ const a=kpiApoDate(c); return a&&a<=todayStr()&&months.includes(a.slice(0,7)); })()||(c.kind!=='lead'&&c.startDate&&months.includes(c.startDate.slice(0,7)))));
+  const adjIn=(p,k,f)=>{ const v=goalCp(m,cp).adj?.[p+'|'+k]?.[f]; return `<input type="number" min="0" value="${esc(v??'')}" placeholder="0" onchange="setKpi('${m}','adj','${p}|${k}','${f}',this.value)">`; };
+  const adjN=months.reduce((a,x)=>a+Object.values(GV[x]?.adj||{}).reduce((b,v)=>b+(Number(v?.apo)||0)+(Number(v?.won)||0),0),0);
+  return `<div class="card" style="margin-bottom:14px" id="kpi-card"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><h3 style="margin:0">営業KPI <small>アポイント → 契約・${cp||'全体（2校の合計）'}</small></h3><span style="flex:1"></span>
     <select class="inp" style="width:auto" onchange="S.kpiM=this.value;render()">${ms.map(x=>`<option value="${x}" ${x===m?'selected':''}>${mLabel(x)}${x===curYM()?'（今月）':''}</option>`).join('')}<option value="fy" ${isFy?'selected':''}>${fyLabel(fy)}の合計</option></select></div>
     <div class="tbl-wrap kpi-tbl" style="border:0"><table><thead><tr><th>担当</th><th class="r">アポ目標</th><th class="r">アポ実績</th><th class="r">達成率</th><th class="r">契約目標</th><th class="r">契約実績</th><th class="r">達成率</th><th class="r">契約率</th></tr></thead><tbody>
       ${KPI_PEOPLE.map(p=>pRow(p,esc(p),tIn(p,'apo'),tIn(p,'won'),A.by[p],true)).join('')}
@@ -1161,7 +1209,8 @@ function kpiCard(fy){
     </tbody></table></div>
     ${unsetList.length?`<div class="warn" style="margin:12px 0 0">担当が未設定の人が ${unsetList.length}名 います。選ぶと担当別の数字に入ります。
       <div class="list" style="margin-top:6px">${unsetList.map(c=>`<div class="li"><span class="who" onclick="openCustomer('${c.id}')">${esc(c.name)} <small style="color:var(--faint)">${c.kind==='lead'?'見込み':'生徒'}・${kpiChan(c)}</small></span><select class="inline-sel" onchange="setApoBy('${c.id}',this.value)"><option value="">担当を選ぶ</option>${KPI_PEOPLE.map(p=>`<option>${esc(p)}</option>`).join('')}</select></div>`).join('')}</div></div>`:''}
-    ${isFy?(adjN?`<p class="hint" style="margin-top:10px">手で足した数（${adjN}件）を含みます。直すときは月を選んでください。</p>`:''):`<details style="margin-top:12px" ${adjN?'open':''}><summary style="cursor:pointer;font-size:13px;color:var(--blue)">アプリに登録していない分を手で足す${adjN?`（${adjN}件）`:''}</summary>
+    ${noCp?`<p class="hint" style="margin-top:10px">校が分からない人（${noCp}名）は全体にだけ入っています。生徒の所属校、見込みの人の校か体験日を入れると、校ごとに分かれます。</p>`:''}
+    ${isFy||ro?(adjN?`<p class="hint" style="margin-top:10px">手で足した数（${adjN}件）を含みます。${ro?'目標と手で足す数は、東京校・大阪校を選んで入れてください。':'直すときは月を選んでください。'}</p>`:ro&&!isFy?'<p class="hint" style="margin-top:10px">目標と手で足す数は、東京校・大阪校を選んで入れてください。全体は2校の合計です。</p>':''):`<details style="margin-top:12px" ${adjN?'open':''}><summary style="cursor:pointer;font-size:13px;color:var(--blue)">アプリに登録していない分を手で足す${adjN?`（${adjN}件）`:''}</summary>
       <div class="tbl-wrap kpi-tbl" style="border:0;margin-top:6px"><table><thead><tr><th>担当</th><th>集客経路</th><th class="r">アポ</th><th class="r">契約</th></tr></thead><tbody>
         ${KPI_PEOPLE.flatMap(p=>KPI_CHANS.map(k=>`<tr><td>${esc(p)}</td><td>${k}</td><td class="r">${adjIn(p,k,'apo')}</td><td class="r">${adjIn(p,k,'won')}</td></tr>`)).join('')}
       </tbody></table></div></details>`}
@@ -1169,7 +1218,8 @@ function kpiCard(fy){
 }
 let kpiTimer;
 function setKpi(m,group,key,f,v){
-  const g=S.goals[m]={...(S.goals[m]||{})}, o=g[group]={...(g[group]||{})}, x=o[key]={...(o[key]||{})};
+  const cp=S.goalCampus; if(!cp) return;
+  const top=S.goals[m]={...(S.goals[m]||{})}, bc=top.byCampus={...(top.byCampus||{})}, g=bc[cp]={...(bc[cp]||{})}, o=g[group]={...(g[group]||{})}, x=o[key]={...(o[key]||{})};
   if(v==='') delete x[f]; else x[f]=Math.max(0,Number(v)||0);
   if(!Object.keys(x).length) delete o[key];
   const c=document.getElementById('kpi-card'); if(c){ c.outerHTML=kpiCard(S.goalFY); } updGoalCells();
@@ -1181,58 +1231,71 @@ async function setApoBy(id,v){
   const c=clone(byId(id)); c.apoBy=v;
   await run(()=>Store.saveCustomer(c),'担当を設定しました'); render();
 }
+const GOAL_CP_FIELDS=['price','enroll','rate'];
 function viewGoals(){
-  const fy=S.goalFY, ms=fyMonths(fy), cm=curYM();
-  const inp=(m,k,cls,ph='—')=>{ const v=S.goals[m]?.[k]; return `<input class="${cls||''}" type="${k==='note'?'text':'number'}" ${k==='note'?'':'min="0"'} data-m="${m}" data-k="${k}" value="${esc(v??'')}" placeholder="${ph}" oninput="setGoal('${m}','${k}',this.value)">`; };
+  const fy=S.goalFY, ms=fyMonths(fy), cm=curYM(), cp=S.goalCampus||'';
+  const inp=(m,k,cls,ph='—')=>{ const v=GOAL_CP_FIELDS.includes(k)?goalCp(m,cp)[k]:S.goals[m]?.[k]; return `<input class="${cls||''}" type="${k==='note'?'text':'number'}" ${k==='note'?'':'min="0"'} data-m="${m}" data-k="${k}" value="${esc(v??'')}" placeholder="${ph}" oninput="setGoal('${m}','${k}',this.value)">`; };
+  const cell=(m,k,cls)=>cp?inp(m,k,cls):`<span class="num" id="g-${k}-${m}"></span>`;
+  const past=m=>m<=cm;
   return `
   <div class="head"><div><h2>目標</h2><p>単価と入学目標から売上目標、入学目標と契約率からアポイント目標を自動計算します。単価・契約率は入力した月以降に引き継がれます（変わる月だけ上書き）。</p></div>
     <div class="head-actions"><button class="btn" onclick="S.goalFY--;render()">‹</button><button class="btn" style="justify-content:center" onclick="S.goalFY=fyOf(curYM());render()">${fyLabel(fy)}</button><button class="btn" onclick="S.goalFY++;render()">›</button></div></div>
-  <div class="grid kpis" id="goal-kpis">${goalKpis(fy)}</div>
+  <div class="toolbar"><div class="seg">${[['','全体'],...CAMPUSES.map(c=>[c,c])].map(([v,l])=>`<button class="${cp===v?'on':''}" onclick="S.goalCampus='${v}';render()">${l}</button>`).join('')}</div>
+    <span style="font-size:13px;color:var(--muted)">${cp?`${cp}の目標を入力します`:'全体は東京校と大阪校の合計です。目標の入力は校を選んでください'}</span></div>
+  <div class="grid kpis" id="goal-kpis">${goalKpis(fy,cp)}</div>
   ${kpiCard(fy)}
-  <h3 style="margin:18px 0 8px;font-size:15px;color:var(--heading)">売上・入学の目標</h3>
+  <h3 style="margin:18px 0 8px;font-size:15px;color:var(--heading)">売上・入学の目標 <small style="font-weight:400;color:var(--muted)">${cp||'全体'}・灰色の列は実際の数字（今月まで）</small></h3>
   <div class="tbl-wrap"><table class="goal-tbl">
-    <thead><tr><th>月</th><th class="r">単価（円）</th><th class="r">入学目標</th><th class="r">売上目標</th><th class="r">合計人数</th><th class="r">単月合計入金</th><th class="r">契約率（%）</th><th class="r">アポイント目標</th><th class="r">キーマン目標</th><th class="r">セミナー獲得目標</th><th>備考</th></tr></thead>
-    <tbody>${ms.map(m=>`<tr class="${m===cm?'cur':''}">
+    <thead><tr><th>月</th><th class="r">単価（円）</th><th class="r">入学目標</th><th class="r act">入学実績</th><th class="r">売上目標</th><th class="r">合計人数</th><th class="r act">実際の在籍</th><th class="r">単月合計入金</th><th class="r act">実際の請求</th><th class="r">契約率（%）</th><th class="r">アポイント目標</th>${cp?'':'<th class="r">キーマン目標</th><th class="r">セミナー獲得目標</th><th>備考</th>'}</tr></thead>
+    <tbody>${ms.map(m=>{ const a=past(m)?goalActual(m,cp):null, d='<span style="color:var(--faint)">—</span>'; return `<tr class="${m===cm?'cur':''}">
       <td><b>${mShort(m)}</b>${m===cm?' <span class="badge b-blue">今月</span>':''}</td>
-      <td class="r">${inp(m,'price')}</td>
-      <td class="r">${inp(m,'enroll','s')}</td>
+      <td class="r ${cp?'':'calc'}">${cell(m,'price')}</td>
+      <td class="r ${cp?'':'calc'}">${cell(m,'enroll','s')}</td>
+      <td class="r num act">${a?a.joined+'名':d}</td>
       <td class="r num calc" id="g-sales-${m}"></td>
       <td class="r num calc" id="g-people-${m}"></td>
+      <td class="r num act">${a?`${a.on}名${a.pause?`<small>休止${a.pause}</small>`:''}`:d}</td>
       <td class="r num calc" id="g-monthly-${m}"></td>
-      <td class="r">${inp(m,'rate','s')}</td>
+      <td class="r num act">${a?yen(a.bill):d}</td>
+      <td class="r ${cp?'':'calc'}">${cell(m,'rate','s')}</td>
       <td class="r num calc" id="g-appo-${m}"></td>
-      <td class="r">${inp(m,'keyman','s')}</td>
+      ${cp?'':`<td class="r">${inp(m,'keyman','s')}</td>
       <td class="r">${inp(m,'seminar','s')}</td>
-      <td class="wrap">${inp(m,'note','note','メモ')}</td>
-    </tr>`).join('')}</tbody>
-    <tfoot><tr><td>合計</td><td></td><td class="r num" id="g-tot-enroll"></td><td class="r num" id="g-tot-sales"></td><td class="r num" id="g-tot-people"></td><td class="r num" id="g-tot-monthly"></td><td class="r num" id="g-tot-rate"></td><td class="r num" id="g-tot-appo"></td><td class="r num" id="g-tot-keyman"></td><td class="r num" id="g-tot-seminar"></td><td></td></tr></tfoot>
+      <td class="wrap">${inp(m,'note','note','メモ')}</td>`}
+    </tr>`; }).join('')}</tbody>
+    <tfoot><tr><td>合計</td><td></td><td class="r num" id="g-tot-enroll"></td><td class="r num act">${ms.filter(past).reduce((x,m)=>x+goalActual(m,cp).joined,0)}名</td><td class="r num" id="g-tot-sales"></td><td class="r num" id="g-tot-people"></td><td class="r num act"></td><td class="r num" id="g-tot-monthly"></td><td class="r num act">${yen(ms.filter(past).reduce((x,m)=>x+goalActual(m,cp).bill,0))}</td><td class="r num" id="g-tot-rate"></td><td class="r num" id="g-tot-appo"></td>${cp?'':'<td class="r num" id="g-tot-keyman"></td><td class="r num" id="g-tot-seminar"></td><td></td>'}</tr></tfoot>
   </table></div>
-  <p class="hint" style="margin-top:10px">薄い文字の単価・契約率は前の月から引き継いだ値です。アポイント目標は「入学目標 ÷ 契約率」を切り上げ。合計人数は入学目標の積み上げ、単月合計入金はその人数がそれぞれの入学月の単価で払い続けた場合の月の入金額です（退会は見込んでいません）。合計行の単月合計入金は12ヶ月分の合計です。入力は自動保存されます。</p>`;
+  <p class="hint" style="margin-top:10px">薄い文字の単価・契約率は前の月から引き継いだ値です。アポイント目標は「入学目標 ÷ 契約率」を切り上げ。合計人数は入学目標の積み上げ、単月合計入金はその人数がそれぞれの入学月の単価で払い続けた場合の月の入金額です（退会は見込んでいません）。灰色の列は実際の数字で、実際の在籍はその月に在籍していた人（休止中は別に表示）、実際の請求はその月の月額の請求です（ダッシュボード・校ごとの数字と同じ数え方）。全体には校が未設定の人も入ります。合計行の単月合計入金・実際の請求は12ヶ月分の合計です。入力は自動保存されます。</p>`;
 }
 // 入力のたびに自動計算の欄だけ更新（入力中のフォーカスを失わないように全体は再描画しない）
 function updGoalCells(){
-  const ms=fyMonths(S.goalFY), G=ms.map(goalOf);
+  const ms=fyMonths(S.goalFY), cp=S.goalCampus||'', G=ms.map(m=>goalOf(m,cp)), dash='<span style="color:var(--faint)">—</span>';
+  const set=(id,h)=>{ const el=document.getElementById(id); if(el) el.innerHTML=h; };
   ms.forEach((m,i)=>{
-    const g=G[i], e=S.goals[m]||{};
-    const se=document.getElementById('g-sales-'+m); if(!se) return;
-    se.innerHTML=g.sales?yen(g.sales):'<span style="color:var(--faint)">—</span>';
-    const cu=goalCum(m), dash='<span style="color:var(--faint)">—</span>';
-    document.getElementById('g-people-'+m).innerHTML=cu.people?`${cu.people}名`:dash;
-    document.getElementById('g-monthly-'+m).innerHTML=cu.monthly?yen(cu.monthly):dash;
-    document.getElementById('g-appo-'+m).innerHTML=g.appo?`${g.appo}件`:'<span style="color:var(--faint)">—</span>';
-    [['price',g.price],['rate',g.rate]].forEach(([k,v])=>{ const el=document.querySelector(`.goal-tbl input[data-m="${m}"][data-k="${k}"]`); if(el) el.placeholder=(e[k]===''||e[k]==null)&&v!=null?String(v):'—'; });
+    const g=G[i], e=goalCp(m,cp);
+    if(!document.getElementById('g-sales-'+m)) return;
+    set('g-sales-'+m,g.sales?yen(g.sales):dash);
+    const cu=goalCum(m,cp);
+    set('g-people-'+m,cu.people?`${cu.people}名`:dash);
+    set('g-monthly-'+m,cu.monthly?yen(cu.monthly):dash);
+    set('g-appo-'+m,g.appo?`${g.appo}件`:dash);
+    if(cp) [['price',g.price],['rate',g.rate]].forEach(([k,v])=>{ const el=document.querySelector(`.goal-tbl input[data-m="${m}"][data-k="${k}"]`); if(el) el.placeholder=(e[k]===''||e[k]==null)&&v!=null?String(v):'—'; });
+    else { const per=k=>CAMPUSES.map(c=>goalOf(m,c)[k]); const pr=[...new Set(per('price').filter(v=>v!=null))], rt=[...new Set(per('rate').filter(v=>v!=null))];
+      set('g-price-'+m,pr.length?pr.map(v=>yen(v)).join(' / '):dash); set('g-enroll-'+m,g.enroll?g.enroll+'名':dash); set('g-rate-'+m,rt.length?rt.map(v=>v+'%').join(' / '):dash); }
   });
-  const sum=k=>G.reduce((a,g)=>a+g[k],0), set=(id,h)=>{ const el=document.getElementById(id); if(el) el.innerHTML=h; };
+  const sum=k=>G.reduce((a,g)=>a+g[k],0);
   set('g-tot-enroll',sum('enroll')+'名'); set('g-tot-sales',yen(sum('sales'))); set('g-tot-appo',sum('appo')+'件');
   set('g-tot-rate',sum('appo')?Math.round(sum('enroll')/sum('appo')*100)+'%':'—');
-  const yc=goalCum(ms[11]); set('g-tot-people',yc.people+'名'); set('g-tot-monthly',`<span title="年間の単月合計入金の合計">${yen(ms.reduce((a,m)=>a+goalCum(m).monthly,0))}</span>`);
+  const yc=goalCum(ms[11],cp); set('g-tot-people',yc.people+'名'); set('g-tot-monthly',`<span title="年間の単月合計入金の合計">${yen(ms.reduce((a,m)=>a+goalCum(m,cp).monthly,0))}</span>`);
   set('g-tot-keyman',sum('keyman')+'人'); set('g-tot-seminar',sum('seminar')+'件');
-  set('goal-kpis',goalKpis(S.goalFY));
+  set('goal-kpis',goalKpis(S.goalFY,cp));
 }
 function setGoal(m,k,v){
-  const g={...(S.goals[m]||{})};
+  const top={...(S.goals[m]||{})}, cp=S.goalCampus;
+  let g=top;
+  if(GOAL_CP_FIELDS.includes(k)){ if(!cp) return; top.byCampus={...(top.byCampus||{})}; g=top.byCampus[cp]={...(top.byCampus[cp]||{})}; }
   if(v==='') delete g[k]; else g[k]=k==='note'?v:Number(v);
-  S.goals[m]=g; updGoalCells();
+  S.goals[m]=top; updGoalCells();
   clearTimeout(goalTimer);
   goalTimer=setTimeout(async()=>{ try{ await Store.saveSetting('goals'); toast('目標を保存しました'); }catch(e){ toast('保存に失敗しました：'+e.message,true); } },800);
 }
@@ -2430,6 +2493,7 @@ function drawForm(){
         <div class="fl"><label>ステージ</label><select class="inp" id="f-stage"><option value="" ${c.stage!=='見送り'?'selected':''}>自動（日付で判定）：${autoStage(c)}</option><option value="見送り" ${c.stage==='見送り'?'selected':''}>見送り</option></select><div class="hint">アポイント日→調整済み、体験日→体験予定に自動で進みます</div></div>
         <div class="fl"><label>アポイント日</label>${txt('f-orientDate',c.orientDate,'','date')}</div>
         <div class="fl"><label>時間</label>${txt('f-orientTime',c.orientTime,'例：19:00')}</div>
+        <div class="fl"><label>校</label>${sel('f-campus',CAMPUSES,c.campus,'未定（体験の回の校）')}<div class="hint">営業KPIを校ごとに分けるのに使います</div></div>
         <div class="fl w2"><label>体験日（SSCの回）</label>${trialSelect(c)}<div class="hint">回の追加は 設定 → SSCスケジュール</div></div>
       </div></div>`:''}
       <div class="sec"><div class="sec-t">基本情報</div><div class="fg">
