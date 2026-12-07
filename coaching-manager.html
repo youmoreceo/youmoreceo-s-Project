@@ -2176,7 +2176,12 @@ function renderAppointments(){
   const q=(document.getElementById('appt-search')?.value||'').toLowerCase();
   const sf=document.getElementById('appt-status-filter')?.value||'';
   const rf=(document.getElementById('appt-region-filter')?.value||'').toLowerCase();
-  const filtered=db.appointments.filter(a=>(!q||(a.name||'').toLowerCase().includes(q)||(a.business||'').toLowerCase().includes(q))&&(!sf||a.status===sf)&&(!rf||(a.region||'').toLowerCase().includes(rf))).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  const filtered=db.appointments.filter(a=>{
+    if(sf&&a.status!==sf) return false;
+    if(rf&&!(a.region||'').toLowerCase().includes(rf)) return false;
+    if(!q) return true;
+    return [a.name,a.business,a.title,a.region,a.inflow,a.inflowDetail,a.nextAction,a.memo,a.status,(a.contractServices||[]).join(' ')].some(v=>(v||'').toLowerCase().includes(q));
+  }).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
   const cnts={'見込み':0,'再アポ':0,'契約':0,'失注':0};
   db.appointments.forEach(a=>{if(cnts[a.status]!==undefined)cnts[a.status]++;});
   document.getElementById('appt-stats').innerHTML=`
