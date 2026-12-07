@@ -723,7 +723,7 @@ const ICONS = {
   marketing:'<path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
   settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
 };
-const VIEWS = [['dash','ダッシュボード','ホーム'],['students','生徒一覧','生徒'],['leads','アポイント・見込み','アポイント'],['attend','出欠','出欠'],['pay','入金確認','入金'],['goals','目標','目標'],['marketing','マーケティング','マーケ'],['profit','利益管理','利益'],['referral','紹介FEE管理','紹介FEE'],['skills','スキル評価','スキル'],['survey','アンケート','アンケ'],['venues','場所候補','場所'],['settings','設定','設定']];
+const VIEWS = [['dash','ダッシュボード','ホーム'],['students','生徒一覧','生徒'],['leads','アポイント','アポイント'],['attend','出欠','出欠'],['pay','入金確認','入金'],['goals','目標','目標'],['marketing','マーケティング','マーケ'],['profit','利益管理','利益'],['referral','紹介FEE管理','紹介FEE'],['skills','スキル評価','スキル'],['survey','アンケート','アンケ'],['venues','場所候補','場所'],['settings','設定','設定']];
 function renderNav(){
   const m=curYM();
   const unpaid = students().filter(c=>billOf(c,m)>paidOf(c.id,m)).length;
@@ -883,7 +883,7 @@ function exportCSV(){
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv'})); a.download=`SSC生徒一覧_${todayStr()}.csv`; a.click();
 }
 
-// ===================== アポイント・見込み =====================
+// ===================== アポイント =====================
 function viewLeads(){
   const ls=leads(), q=S.lf.q.trim().toLowerCase();
   if(S.lf.stage!=='active'&&S.lf.stage!=='all'&&!LEAD_STAGES.includes(S.lf.stage)) S.lf.stage='active';
@@ -903,7 +903,7 @@ function viewLeads(){
   const m=curYM(), g=goalOf(m);
   const who=c=>(c.apoBy?esc(c.apoBy.split(' ')[0]):'<span class="badge b-pause">未設定</span>')+(campusKey(c)?`<small>${esc(campusKey(c))}</small>`:'');
   return `
-  <div class="head"><div><h2>アポイント・見込み</h2><p>アポイントから入学までを管理します。契約が決まったら「入学登録」で生徒一覧へ移ります。</p></div>
+  <div class="head"><div><h2>アポイント</h2><p>アポイントから入学までを管理します。契約が決まったら「入学登録」で生徒一覧へ移ります。</p></div>
     <div class="head-actions"><button class="btn primary" onclick="openCustomer(null,'lead')">＋ アポイントを登録</button></div></div>
   <div class="card" style="margin-bottom:14px"><h3>今期のファネル <small>${fyLabel(fy)}・担当別の数字は <a href="#" onclick="go('goals');return false">目標の営業KPI</a></small></h3>
     <div class="funnel" style="margin:0">${f.map((v,i)=>`<div class="fstep ${i===2?'goal':''}"><div class="l">${fl[i]}</div><div class="v">${v}</div><div class="r">${i?`前段から ${pct(v,f[i-1])??'—'}%`:`今月のアポ ${apoCount(m)}件${g.appo?' / 目標'+g.appo:''}`}</div></div>`).join('')}</div>
@@ -1214,7 +1214,7 @@ function kpiCard(fy){
       <div class="tbl-wrap kpi-tbl" style="border:0;margin-top:6px"><table><thead><tr><th>担当</th><th>集客経路</th><th class="r">アポ</th><th class="r">契約</th></tr></thead><tbody>
         ${KPI_PEOPLE.flatMap(p=>KPI_CHANS.map(k=>`<tr><td>${esc(p)}</td><td>${k}</td><td class="r">${adjIn(p,k,'apo')}</td><td class="r">${adjIn(p,k,'won')}</td></tr>`)).join('')}
       </tbody></table></div></details>`}
-    <p class="hint" style="margin-top:10px">実績はアポイント・見込みと生徒の登録から自動で数えます。アポは今日までに済んだアポイント日の数、契約は契約開始日の数です。生徒でアポイント日がない人は、契約した月にアポがあったとして数えます。紹介者がいる人、または流入経路が「紹介」の人を紹介、それ以外を自己集客にしています。契約率＝契約実績÷アポ実績。</p></div>`;
+    <p class="hint" style="margin-top:10px">実績はアポイントタブと生徒の登録から自動で数えます。アポは今日までに済んだアポイント日の数、契約は契約開始日の数です。生徒でアポイント日がない人は、契約した月にアポがあったとして数えます。紹介者がいる人、または流入経路が「紹介」の人を紹介、それ以外を自己集客にしています。契約率＝契約実績÷アポ実績。</p></div>`;
 }
 let kpiTimer;
 function setKpi(m,group,key,f,v){
@@ -2322,7 +2322,7 @@ function viewSettings(){
       <div class="hint" style="margin-bottom:8px">左から：期の名前 ／ 開講日 ／ 基本プラン</div>
       <div class="add-row"><input class="inp" id="add-cohorts" placeholder="例：${M.cohorts.length+1}期生" onkeydown="if(event.key==='Enter')addItem('cohorts')"><button class="btn primary" onclick="addItem('cohorts')">追加</button></div></div>
     ${listBlock('industries','業種','生徒の業種の選択肢。',M.industries,it=>all.filter(c=>c.industry===it).length)}
-    <div class="card" style="grid-column:1/-1"><h3>SSCスケジュール <small>東京校・大阪校の授業と飲み会。「授業」はアポイント・見込みの「体験日」で選べます</small></h3>
+    <div class="card" style="grid-column:1/-1"><h3>SSCスケジュール <small>東京校・大阪校の授業と飲み会。「授業」はアポイントタブの「体験日」で選べます</small></h3>
       <div class="grid two">${CAMPUSES.map(cp=>{ const list=sortedSchedule(cp); return `<div>
         <div style="font-weight:700;color:var(--heading);margin-bottom:8px">${cp} <small style="color:var(--muted);font-weight:400">${list.length}回</small></div>
         <div class="set-list" style="max-height:360px;overflow:auto">${list.map(x=>`<div class="set-item ${x.date<todayStr()?'arch':''}">
