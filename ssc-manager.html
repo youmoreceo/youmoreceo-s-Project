@@ -351,7 +351,7 @@ function stageOf(c){ return c.kind!=='lead' ? '入学' : c.stage==='見送り' ?
 const stageRank = c => { const s=stageOf(c); return s==='見送り' ? (c.lostAt??STAGES.indexOf(autoStage(c))) : STAGES.indexOf(s); };
 const GENDERS = ['男性','女性','その他'];
 const PAY_METHODS = ['クレジットカード','口座振替','銀行振込','その他'];
-const CHECKS = [['contract','契約書'],['payment','決済'],['line','LINE']];
+const CHECKS = [['contract','契約書'],['payment','カード'],['line','LINE']]; // payment＝UnivaPayのカード登録（SSC決済チェックのApps Scriptが自動でチェック。cardAt＝登録日）
 const COMPANY_FOUNDED_FY = 2024; // 第1期 = 2024/9〜2025/8
 
 const DEFAULT_MASTER = {
@@ -878,7 +878,7 @@ function viewStudents(){
   const opt=(arr,cur,all)=>`<option value="">${all}</option>`+arr.map(([v,l])=>`<option value="${esc(v)}" ${v===cur?'selected':''}>${esc(l)}</option>`).join('');
   const th=(k,l,cls='')=>`<th class="${cls}" onclick="setSort('${k}')">${l}${S.sort.k===k?`<span class="ar">${S.sort.dir>0?'▲':'▼'}</span>`:''}</th>`;
   const totalBilled=rows.reduce((a,c)=>a+billedTotal(c),0), totalPaid=rows.reduce((a,c)=>a+paidOf(c.id),0), totalFee=rows.filter(c=>c.status==='契約中').reduce((a,c)=>a+monthlyFee(c),0);
-  const checksHtml=c=>`<div class="checks">${CHECKS.map(([k,l])=>`<button class="ck ${c.checks?.[k]?'on':''}" onclick="event.stopPropagation();toggleCheck('${c.id}','${k}')">${l}</button>`).join('')}</div>`;
+  const checksHtml=c=>`<div class="checks">${CHECKS.map(([k,l])=>`<button class="ck ${c.checks?.[k]?'on':''}" ${k==='payment'?`title="${c.cardAt?`UnivaPayでカード登録済み（${c.cardAt}）`:'UnivaPayのカード登録'}"`:''} onclick="event.stopPropagation();toggleCheck('${c.id}','${k}')">${l}</button>`).join('')}</div>`;
   const clubsHtml=c=>(c.clubs||[]).map(id=>clubName(id)).filter(Boolean).map(n=>`<span class="chip">${esc(n)}</span>`).join('')||'<span style="color:var(--faint)">—</span>';
   return `
   <div class="head"><div><h2>生徒一覧</h2><p>行をクリックで詳細・編集。チェック欄はその場でオン／オフできます。</p></div>
@@ -931,7 +931,7 @@ async function toggleCheck(id,k){
 }
 function exportCSV(){
   const rows=filteredStudents();
-  const head=['氏名','ふりがな','性別','年齢','会社','役職','業種','営業歴','所属校','期生','状態','契約開始','契約終了','継続月数','基本プラン','基本月額','オプション','オプション月額','月額合計','入学金','支払方法','累計売上','入金済','部活動','紹介者','流入経路','契約書','決済','LINE','メール','備考'];
+  const head=['氏名','ふりがな','性別','年齢','会社','役職','業種','営業歴','所属校','期生','状態','契約開始','契約終了','継続月数','基本プラン','基本月額','オプション','オプション月額','月額合計','入学金','支払方法','累計売上','入金済','部活動','紹介者','流入経路','契約書','カード登録','LINE','メール','備考'];
   const body=rows.map(c=>[c.name,c.kana,c.gender,c.age,c.company,c.jobTitle,c.industry,c.experience,c.campus,cohortName(c.cohort),c.status,c.startDate,c.endDate,activeMonths(c),c.plan?.baseName,c.plan?.base,c.plan?.advisor?optLabel(c.plan):'',c.plan?.advisor?c.plan.advisorFee:0,monthlyFee(c),c.plan?.entryFee,c.payMethod,billedTotal(c),paidOf(c.id),(c.clubs||[]).map(clubName).join('／'),c.referrer,c.source,...CHECKS.map(([k])=>c.checks?.[k]?'済':''),c.email,c.note]);
   const csv=[head,...body].map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\r\n');
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv'})); a.download=`SSC生徒一覧_${todayStr()}.csv`; a.click();
