@@ -374,7 +374,7 @@ const S = {
   view: 'dash',
   f: { q:'', status:'契約中', campus:'', cohort:'', club:'', industry:'', gender:'', incomplete:false },
   lf: { q:'', stage:'active' },
-  sort: { k:'start', dir:-1 },
+  sort: { k:'no', dir:1 }, // 生徒一覧は学籍番号順が基本
   payMonth: curYM(),
   goalFY: fyOf(curYM()),
   marketing: { support:[], candidates:[], keyman:[], seminars:[], schools:[] },
@@ -866,7 +866,7 @@ function filteredStudents(){
     (!f.incomplete || incomplete(c).length) &&
     (!q || [c.name,c.kana,c.company,c.referrer,c.note,c.industry,c.jobTitle,c.email,cohortName(c.cohort),...(c.clubs||[]).map(clubName)].join(' ').toLowerCase().includes(q))
   );
-  const key={name:c=>c.kana||c.name||'',campus:c=>c.campus||'',cohort:c=>cohortName(c.cohort),status:c=>STATUSES.indexOf(c.status),start:c=>c.startDate||'',months:c=>activeMonths(c),industry:c=>c.industry||'',gender:c=>c.gender||'',referrer:c=>c.referrer||'',fee:c=>monthlyFee(c),total:c=>billedTotal(c),paid:c=>paidOf(c.id)}[S.sort.k]||(c=>0);
+  const key={no:c=>c.studentNo||'~',name:c=>c.kana||c.name||'',campus:c=>c.campus||'',cohort:c=>cohortName(c.cohort),status:c=>STATUSES.indexOf(c.status),start:c=>c.startDate||'',months:c=>activeMonths(c),industry:c=>c.industry||'',gender:c=>c.gender||'',referrer:c=>c.referrer||'',fee:c=>monthlyFee(c),total:c=>billedTotal(c),paid:c=>paidOf(c.id)}[S.sort.k]||(c=>0);
   rows.sort((a,b)=>{ const x=key(a),y=key(b); return (x>y?1:x<y?-1:0)*S.sort.dir; });
   return rows;
 }
@@ -897,7 +897,7 @@ function viewStudents(){
     ${(f.campus||f.cohort||f.club||f.industry||f.gender||f.incomplete||f.q)?`<button class="btn ghost sm" onclick="Object.assign(S.f,{q:'',campus:'',cohort:'',club:'',industry:'',gender:'',incomplete:false});render()">条件をクリア</button>`:''}
   </div>
   <div class="tbl-wrap resp"><table>
-    <thead><tr>${th('name','氏名')}${th('campus','校')}${th('cohort','期生')}${th('status','状態')}${th('start','契約開始')}${th('months','継続','r')}${th('industry','業種')}${th('gender','性別')}<th>部活動</th><th>好きゲージ</th>${th('referrer','紹介者')}<th>手続き</th>${th('fee','月額','r')}${th('total','累計売上','r')}${th('paid','入金済','r')}</tr></thead>
+    <thead><tr>${th('no','学籍番号・氏名')}${th('campus','校')}${th('cohort','期生')}${th('status','状態')}${th('start','契約開始')}${th('months','継続','r')}${th('industry','業種')}${th('gender','性別')}<th>部活動</th><th>好きゲージ</th>${th('referrer','紹介者')}<th>手続き</th>${th('fee','月額','r')}${th('total','累計売上','r')}${th('paid','入金済','r')}</tr></thead>
     <tbody>${rows.length?rows.map(c=>`<tr class="row" onclick="openCustomer('${c.id}')">
       <td><span class="nm">${esc(c.name)}</span><small>${c.studentNo?`<b style="color:var(--blue)">${esc(c.studentNo)}</b> `:''}${esc(c.company||c.kana||'')}</small></td>
       <td>${c.campus?esc(c.campus.replace('校','')):'<span class="badge b-pause">未設定</span>'}</td>
