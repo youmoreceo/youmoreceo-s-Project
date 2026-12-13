@@ -201,6 +201,16 @@ tr.undecided td:first-child{box-shadow:inset 3px 0 0 var(--amber)}
 
 /* Modal */
 .modal-bg{position:fixed;inset:0;background:rgba(10,16,32,.5);display:flex;align-items:flex-start;justify-content:center;padding:32px 16px;overflow:auto;z-index:50;backdrop-filter:blur(2px)}
+.gl-bar{display:inline-block;width:60px;height:6px;border-radius:3px;background:var(--line,#e5e7eb);vertical-align:middle;overflow:hidden}.gl-bar i{display:block;height:100%;background:var(--heading,#111)}
+.gl-modal{max-width:1180px}
+.gl-wrap{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}.gl-main{flex:1 1 640px}.gl-sidecol{flex:0 1 320px;display:flex;flex-direction:column;gap:16px;min-width:260px}
+.gl-t{width:100%;border-collapse:separate;border-spacing:2px;font-size:13px}.gl-t td{padding:6px 8px;vertical-align:top}
+.gl-band{background:#111;color:#fff;font-weight:700;text-align:center;padding:5px 8px!important}
+.gl-lab{background:#5f5f5f;color:#fff;font-weight:700;text-align:center;white-space:nowrap;width:1%;vertical-align:middle!important}
+.gl-val{background:#ececec;color:#111;white-space:normal;word-break:break-word}.gl-empty{color:#9a9a9a}
+.gl-share{border-top:1px solid var(--line,#e5e7eb);padding:10px 0}.gl-share-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.gl-kv{display:grid;grid-template-columns:150px 1fr;gap:8px;font-size:13px;padding:3px 0}.gl-kv span{color:var(--muted)}.gl-kv div{white-space:pre-wrap}
+@media (max-width:700px){.gl-kv{grid-template-columns:1fr}}
 .modal{background:var(--surface);border-radius:16px;width:100%;max-width:820px;box-shadow:var(--shadow);margin:auto 0}
 .modal-h{display:flex;align-items:center;justify-content:space-between;padding:18px 22px;border-bottom:1px solid var(--rule);gap:10px}
 .modal-h h3{font-size:17px;color:var(--heading)}
@@ -390,7 +400,7 @@ const S = {
   referral: { referrers:[], months:{}, baseDay:'end', log:[] },
   rfMonth: curYM(), rfDetail: null,
   attendance: { rounds:[] }, attendanceData: { forms:{}, answers:{} }, atCampus:'', atKind:'',
-  survey: { rounds:[] }, surveyData: { forms:{}, answers:{} }, svRound:'',
+  survey: { rounds:[] }, surveyData: { forms:{}, answers:{} }, goalData: { sheets:{}, life:{}, works:{} }, glCampus:'', svRound:'',
   admin: 'no', userEmail: '',
 };
 
@@ -509,8 +519,8 @@ function campusStats(m,fyM){
 const Store = DEMO ? {
   _k:'ssc_demo_v20',
   _get(){ try{ return JSON.parse(localStorage.getItem(this._k)); }catch(e){ return null; } },
-  _put(){ try{ localStorage.setItem(this._k, JSON.stringify({customers:S.customers,payments:S.payments,master:S.master,goals:S.goals,marketing:S.marketing,expenses:S.expenses,trainings:S.trainings,venues:S.venues,referral:S.referral,attendance:S.attendance,attendanceData:S.attendanceData,survey:S.survey,surveyData:S.surveyData})); }catch(e){} },
-  async load(){ const d=this._get()||demoSeed(); Object.assign(S,{customers:d.customers,payments:d.payments,master:{...clone(DEFAULT_MASTER),...d.master},goals:d.goals||{},marketing:{...S.marketing,...(d.marketing||{})},expenses:d.expenses||[],trainings:d.trainings||[],venues:d.venues||[],referral:{...S.referral,...(d.referral||{})},attendance:d.attendance||S.attendance,attendanceData:d.attendanceData||S.attendanceData,survey:d.survey||S.survey,surveyData:d.surveyData||S.surveyData}); migrateGoals(); this._put(); },
+  _put(){ try{ localStorage.setItem(this._k, JSON.stringify({customers:S.customers,payments:S.payments,master:S.master,goals:S.goals,marketing:S.marketing,expenses:S.expenses,trainings:S.trainings,venues:S.venues,referral:S.referral,attendance:S.attendance,attendanceData:S.attendanceData,survey:S.survey,surveyData:S.surveyData,goalData:S.goalData})); }catch(e){} },
+  async load(){ const d=this._get()||demoSeed(); Object.assign(S,{customers:d.customers,payments:d.payments,master:{...clone(DEFAULT_MASTER),...d.master},goals:d.goals||{},marketing:{...S.marketing,...(d.marketing||{})},expenses:d.expenses||[],trainings:d.trainings||[],venues:d.venues||[],referral:{...S.referral,...(d.referral||{})},attendance:d.attendance||S.attendance,attendanceData:d.attendanceData||S.attendanceData,survey:d.survey||S.survey,surveyData:d.surveyData||S.surveyData,goalData:d.goalData||S.goalData}); migrateGoals(); this._put(); },
   async saveCustomer(c){ if(!c.id){ c.id=uid(); c._created=new Date().toISOString(); S.customers.push(c);} else { const i=S.customers.findIndex(x=>x.id===c.id); S.customers[i]=c; } this._put(); return c; },
   async deleteCustomer(id){ S.customers=S.customers.filter(c=>c.id!==id); S.payments=S.payments.filter(p=>p.customerId!==id); this._put(); },
   async savePayment(p){ if(!p.id){ p.id=uid(); S.payments.push(p);} this._put(); return p; },
@@ -527,7 +537,7 @@ const Store = DEMO ? {
     if(err){ throw err; }
     S.customers = c.data.map(r=>({...r.data, id:r.id, _created:r.created_at}));
     S.payments = p.data.map(r=>({...r.data, id:r.id}));
-    s.data.forEach(r=>{ if(r.key==='master') S.master={...clone(DEFAULT_MASTER),...r.data}; if(r.key==='goals') S.goals=r.data||{}; if(r.key==='marketing') S.marketing={...S.marketing,...r.data}; if(r.key==='expenses') S.expenses=Array.isArray(r.data)?r.data:[]; if(r.key==='trainings') S.trainings=Array.isArray(r.data)?r.data:[]; if(r.key==='venues') S.venues=Array.isArray(r.data)?r.data:[]; if(r.key==='referral') S.referral={...S.referral,...r.data}; if(r.key==='attendance') S.attendance={rounds:[],...r.data}; if(r.key==='attendance_data') S.attendanceData={forms:{},answers:{},...r.data}; if(r.key==='survey') S.survey={rounds:[],...r.data}; if(r.key==='survey_data') S.surveyData={forms:{},answers:{},...r.data}; });
+    s.data.forEach(r=>{ if(r.key==='master') S.master={...clone(DEFAULT_MASTER),...r.data}; if(r.key==='goals') S.goals=r.data||{}; if(r.key==='marketing') S.marketing={...S.marketing,...r.data}; if(r.key==='expenses') S.expenses=Array.isArray(r.data)?r.data:[]; if(r.key==='trainings') S.trainings=Array.isArray(r.data)?r.data:[]; if(r.key==='venues') S.venues=Array.isArray(r.data)?r.data:[]; if(r.key==='referral') S.referral={...S.referral,...r.data}; if(r.key==='attendance') S.attendance={rounds:[],...r.data}; if(r.key==='attendance_data') S.attendanceData={forms:{},answers:{},...r.data}; if(r.key==='survey') S.survey={rounds:[],...r.data}; if(r.key==='survey_data') S.surveyData={forms:{},answers:{},...r.data}; if(r.key==='goal_data') S.goalData={sheets:{},life:{},works:{},...r.data}; });
     if(migrateMaster()) await this.saveSetting('master');
     if(migrateGoals()) await this.saveSetting('goals');
     await sukiLoad();
@@ -811,13 +821,14 @@ const ICONS = {
   goals:'<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
   venues:'<path d="M12 22s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="10" r="2.5"/>',
   survey:'<path d="M9 3h6v3H9z"/><path d="M9 4H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3"/><path d="M8 12h8M8 16h5"/>',
+  mygoal:'<path d="M4 22V4"/><path d="M4 4h13l-2 4 2 4H4"/>',
   skills:'<path d="M12 2l3 6.5 7 1-5 5 1.2 7L12 18l-6.2 3.5L7 14.5l-5-5 7-1z"/>',
   profit:'<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-6"/>',
   referral:'<circle cx="8" cy="8" r="3"/><path d="M2 20v-1a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v1"/><path d="M16 6h6M19 3v6M16 14h6"/>',
   marketing:'<path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
   settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
 };
-const VIEWS = [['dash','ダッシュボード','ホーム'],['students','生徒一覧','生徒'],['leads','アポイント','アポイント'],['attend','出欠','出欠'],['pay','入金確認','入金'],['goals','目標','目標'],['marketing','マーケティング','マーケ'],['profit','利益管理','利益'],['referral','紹介FEE管理','紹介FEE'],['skills','スキル評価','スキル'],['survey','アンケート','アンケ'],['venues','場所候補','場所'],['settings','設定','設定']];
+const VIEWS = [['dash','ダッシュボード','ホーム'],['students','生徒一覧','生徒'],['leads','アポイント','アポイント'],['attend','出欠','出欠'],['pay','入金確認','入金'],['goals','目標','目標'],['marketing','マーケティング','マーケ'],['profit','利益管理','利益'],['referral','紹介FEE管理','紹介FEE'],['skills','スキル評価','スキル'],['mygoal','目標シート','目標シート'],['survey','アンケート','アンケ'],['venues','場所候補','場所'],['settings','設定','設定']];
 function renderNav(){
   const m=curYM();
   const unpaid = students().filter(c=>billOf(c,m)>paidOf(c.id,m)).length;
@@ -826,12 +837,12 @@ function renderNav(){
   document.getElementById('nav').innerHTML = VIEWS.map(([k,l,sh])=>`<button class="${S.view===k?'on':''}" onclick="go('${k}')"><svg viewBox="0 0 24 24">${ICONS[k]}</svg><span class="lg">${l}</span><span class="sh">${sh}</span>${badge[k]?`<span class="cnt">${badge[k]}</span>`:''}</button>`).join('');
   const nv=document.getElementById('nav'), on=nv.querySelector('.on'); if(on && nv.scrollWidth>nv.clientWidth) nv.scrollLeft=on.offsetLeft-(nv.clientWidth-on.offsetWidth)/2; // スマホで今のタブを見える位置に
 }
-function go(v){ S.view=v; S.rfDetail=null; render(); window.scrollTo(0,0); if(v==='attend') attReload(); if(v==='survey') svReload(); }
+function go(v){ S.view=v; S.rfDetail=null; render(); window.scrollTo(0,0); if(v==='attend') attReload(); if(v==='survey') svReload(); if(v==='mygoal') goalReload(); }
 function render(){
   renderNav();
   const main=document.getElementById('main');
   const demo = DEMO ? '<div class="demo-bar">デモモード：サンプルデータで動いています。データはこのブラウザだけに保存されます（URL末尾の ?demo を外すと本番）。</div>' : '';
-  main.innerHTML = demo + ({dash:viewDash,students:viewStudents,leads:viewLeads,attend:viewAttend,pay:viewPay,goals:viewGoals,marketing:viewMarketing,profit:viewProfit,referral:viewReferral,skills:viewSkills,survey:viewSurvey,venues:viewVenues,settings:viewSettings}[S.view])();
+  main.innerHTML = demo + ({dash:viewDash,students:viewStudents,leads:viewLeads,attend:viewAttend,pay:viewPay,goals:viewGoals,marketing:viewMarketing,profit:viewProfit,referral:viewReferral,skills:viewSkills,mygoal:viewMyGoal,survey:viewSurvey,venues:viewVenues,settings:viewSettings}[S.view])();
   if(S.view==='goals') updGoalCells();
   if(S.view==='students'){ const q=document.getElementById('q'); if(q && S._focusQ){ q.focus(); q.setSelectionRange(q.value.length,q.value.length); S._focusQ=false; } }
 }
@@ -1942,6 +1953,101 @@ async function attReload(){
   if(S.view==='attend' && !document.getElementById('modal-root').innerHTML) render();
 }
 
+// ===================== 目標シート =====================
+// 生徒ごとのスプレッドシートは Apps Script（SSC/ssc_goal_sheet.gs）が作り、1時間ごとに goal_data へ取り込む。アプリは読むだけ
+// 人生GOALの並びは ssc_goal_sheet.gs の GOAL_LIFE と同じにする
+const glNUM='①②③④⑤⑥⑦⑧⑨'.split(''), glINT=n=>Array.from({length:n},(_,i)=>String(i+1));
+const gl3=(prefix,labels)=>{ const rows=[]; for(let i=0;i<labels.length;i+=3) rows.push(['three',labels.slice(i,i+3).map((l,j)=>[l,prefix+(i+j+1)])]); return rows; };
+const GOAL_LIFE=[].concat(
+  [['band','使命'],['full','mission']],[['band','人生目的'],['full','purpose']],
+  [['band','人生GOAL'],['row','期日','goalDue'],['row','定性','goalQual'],['row','定量','goalQuant']],
+  [['band','GOALの自分'],['three',[['仕事','me_work'],['規模','me_scale'],['言葉','me_words']]],['three',[['住む場所','me_place'],['家族','me_family'],['思考','me_think']]],['three',[['人間関係','me_people'],['感情','me_feel'],['楽しい','me_fun']]],['three',[['思想','me_belief'],['しないこと','me_dont'],['その他','me_other']]]],
+  [['band','自分の強み']],gl3('s',glNUM),[['band','弱点']],gl3('w',glNUM.slice(0,3)),
+  [['band','1年GOAL'],['row','定性','yQual'],['row','定量','yQuant']],
+  [['band','今年身につけたい力　例）コミュ力【6】→【9】']],gl3('p',glNUM.slice(0,6)),
+  [['band','今年やりたいこと']],gl3('want',glINT(21)),[['band','今年身につける習慣']],gl3('habit',glINT(12))
+);
+const goalWorksList=()=>Object.entries(S.goalData.works||{}).map(([id,w])=>({id,...w})).sort((a,b)=>(b.from||'').localeCompare(a.from||''));
+const goalPct=(x)=>x&&x.total?Math.round(x.filled/x.total*100):0;
+const goalBar=(x)=>x?`<span class="gl-bar"><i style="width:${goalPct(x)}%"></i></span> <span class="num" style="font-size:12px;color:var(--muted)">${x.filled}/${x.total}</span>`:'<span style="color:var(--muted)">—</span>';
+const goalAgo=iso=>{ if(!iso) return '—'; const d=Math.floor((Date.now()-new Date(iso))/864e5); return d<=0?'今日':d===1?'昨日':d+'日前'; };
+const goalDone=list=>list.filter(v=>/^\s*(✅|☑|✔)/.test(v||'')).length;
+
+async function goalReload(){
+  if(DEMO) return;
+  const {data,error}=await sb.from('ssc_settings').select('data').eq('key','goal_data').maybeSingle();
+  if(error) return console.error(error);
+  S.goalData={sheets:{},life:{},works:{},...(data?.data||{})};
+  if(S.view==='mygoal' && !document.getElementById('modal-root').innerHTML) render();
+}
+async function goalCopyForm(){
+  const u=S.goalData.formUrl; if(!u) return;
+  try{ await navigator.clipboard.writeText(u); toast('リンクをコピーしました'); }catch(e){ prompt('このリンクをコピーしてください',u); }
+}
+function viewMyGoal(){
+  const G=S.goalData, works=goalWorksList(), C=S.glCampus||'';
+  const opt=(arr,cur,all)=>`<option value="">${all}</option>`+arr.map(([v,l])=>`<option value="${esc(v)}" ${v===cur?'selected':''}>${esc(l)}</option>`).join('');
+  const list=students().filter(c=>c.status!=='契約終了' && (!C||(C==='none'?!c.campus:c.campus===C))).sort((a,b)=>(b.studentNo||'').localeCompare(a.studentNo||''));
+  const issued=list.filter(c=>G.sheets?.[c.id]).length;
+  const rows=list.map(c=>{ const s=G.sheets?.[c.id], l=G.life?.[c.id];
+    return `<tr><td><small><b>${esc(c.studentNo||'')}</b></small><br><a href="#" class="nm" onclick="openGoalFocus('${c.id}');return false">${esc(c.name)}</a></td><td>${esc(c.campus||'—')}</td>
+      <td>${s?(s.shared===false?'<span class="badge b-pause">共有できていない</span>':'<span class="badge b-on">発行済み</span>'):'<span class="badge b-end">未発行</span>'}</td>
+      <td>${s?goalBar(l):''}</td>${works.map(w=>`<td>${s?goalBar(w.by?.[c.id]):''}</td>`).join('')}
+      <td style="font-size:12px;color:var(--muted)">${s?goalAgo(l?.at||s.at):''}</td>
+      <td style="white-space:nowrap">${s?`<button class="btn sm" onclick="openGoalFocus('${c.id}')">面談画面</button> <a class="btn ghost sm" href="${esc(s.url)}" target="_blank" rel="noopener">シート</a>`:''}</td></tr>`; }).join('');
+  const shareCards=works.map(w=>{ const got=list.filter(c=>Object.keys(w.by?.[c.id]?.share||{}).length);
+    return `<div class="card" style="margin-top:16px"><h3>${esc(w.title)}｜総まとめ <small>${w.to?fmtDate(w.to)+'まで・':''}${got.length}名が記入</small></h3>
+      <p class="hint">生徒が「総まとめ」に書いた内容だけを表示しています。WORKの中身は取り込んでいません（表の数字は記入した欄の数）。</p>
+      ${got.length?got.map(c=>`<div class="gl-share"><div class="gl-share-h"><b>${esc(c.studentNo)} ${esc(c.name)}</b><button class="btn ghost sm" onclick="openGoalFocus('${c.id}')">面談画面</button></div>
+        ${(w.shares||[]).map(([k,l])=>w.by[c.id].share[k]?`<div class="gl-kv"><span>${esc(l)}</span><div>${esc(w.by[c.id].share[k])}</div></div>`:'').join('')}</div>`).join(''):'<p class="hint">まだ誰も書いていません</p>'}
+    </div>`; }).join('');
+  return `<div class="head"><div><h2>目標シート</h2><p>生徒それぞれの人生GOALと内省ワーク${G.syncedAt?`・最終取り込み ${new Date(G.syncedAt).toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}`:''}</p></div></div>
+    <div class="card"><h3>発行フォーム <small>発行済み ${issued} / ${list.length}名</small></h3>
+      ${G.formUrl?`<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn primary sm" onclick="goalCopyForm()">フォームのリンクをコピー</button><a class="btn sm" href="${esc(G.formUrl)}" target="_blank" rel="noopener">開く</a>${G.folderUrl?`<a class="btn ghost sm" href="${esc(G.folderUrl)}" target="_blank" rel="noopener">シートのフォルダ</a>`:''}</div>
+      <p class="hint" style="margin-top:8px">このリンクを生徒全員に送ってください。名前とGoogleアカウントのメールを送信すると、本人専用のシートができてメールで届きます。シートを開けるのは本人と運営だけです。書いた内容は1時間ごとにここへ取り込まれます。</p>`
+      :'<p class="hint">まだフォームがありません。Apps Script「SSC申込・skill」で <b>setupGoalSheets</b> を1回実行すると、ここにリンクが出ます。</p>'}
+    </div>
+    <div class="toolbar" style="margin-top:16px"><select class="inp" onchange="S.glCampus=this.value;render()">${opt([...CAMPUSES.map(x=>[x,x]),['none','未設定']],C,'校：すべて')}</select></div>
+    <div class="tbl-wrap"><table><thead><tr><th>学籍番号・氏名</th><th>校</th><th>シート</th><th>人生GOAL</th>${works.map(w=>`<th>${esc(w.title)}</th>`).join('')}<th>最終更新</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="9" class="hint">生徒がいません</td></tr>'}</tbody></table></div>
+    ${shareCards}`;
+}
+function goalSec(c){
+  const G=S.goalData, s=G.sheets?.[c.id];
+  if(!c.studentNo) return '';
+  if(!s) return `<div class="sec"><div class="sec-t">目標シート</div><p class="hint">まだ発行していません。目標シートのタブにある発行フォームから、本人に申し込んでもらってください。</p></div>`;
+  const l=G.life?.[c.id], f=l?.f||{};
+  return `<div class="sec"><div class="sec-t">目標シート</div>
+    ${f.goalQuant||f.yQuant?`<div class="gl-kv"><span>人生GOAL（定量）</span><div>${esc(f.goalQuant||'—')}</div></div><div class="gl-kv"><span>1年GOAL（定量）</span><div>${esc(f.yQuant||'—')}</div></div>`:''}
+    <p class="hint" style="margin:6px 0">人生GOAL ${goalBar(l)}　${goalWorksList().map(w=>`${esc(w.title)} ${goalBar(w.by?.[c.id])}`).join('　')}　最終更新 ${goalAgo(l?.at||s.at)}</p>
+    <div style="display:flex;gap:8px"><button class="btn primary sm" onclick="openGoalFocus('${c.id}')">面談画面で見る</button><a class="btn sm" href="${esc(s.url)}" target="_blank" rel="noopener">シートを開く</a></div></div>`;
+}
+// 面談画面：その生徒1人分だけを大きく出す（画面共有しても他の生徒が映らない）
+function openGoalFocus(cid){
+  const c=byId(cid), G=S.goalData, s=G.sheets?.[cid], f=G.life?.[cid]?.f||{};
+  const v=k=>f[k]?esc(f[k]).replace(/\n/g,'<br>'):'<span class="gl-empty">未記入</span>';
+  const life=GOAL_LIFE.map(it=>{
+    if(it[0]==='band') return `<tr><td colspan="6" class="gl-band">${esc(it[1])}</td></tr>`;
+    if(it[0]==='full') return `<tr><td colspan="6" class="gl-val">${v(it[1])}</td></tr>`;
+    if(it[0]==='row') return `<tr><td class="gl-lab">${esc(it[1])}</td><td colspan="5" class="gl-val">${v(it[2])}</td></tr>`;
+    return `<tr>${it[1].map(([l,k])=>`<td class="gl-lab">${esc(l)}</td><td class="gl-val">${v(k)}</td>`).join('')}</tr>`;
+  }).join('');
+  const day=Array.from({length:18},(_,i)=>i+1).filter(i=>f['t'+i]||f['a'+i]).map(i=>`<tr><td class="gl-lab">${esc(f['t'+i]||'')}</td><td class="gl-val">${esc(f['a'+i]||'')}</td></tr>`).join('');
+  const dont=[1,2,3,4,5].map(i=>f['dont'+i]).filter(Boolean);
+  const wants=glINT(21).map(i=>f['want'+i]).filter(Boolean), habits=glINT(12).map(i=>f['habit'+i]).filter(Boolean);
+  const works=goalWorksList().map(w=>{ const b=w.by?.[cid]; if(!b) return '';
+    return `<div class="gl-side"><table class="gl-t"><tr><td colspan="2" class="gl-band">${esc(w.title)}｜総まとめ</td></tr>
+      ${(w.shares||[]).map(([k,l])=>`<tr><td class="gl-lab">${esc(l)}</td><td class="gl-val">${b.share?.[k]?esc(b.share[k]).replace(/\n/g,'<br>'):'<span class="gl-empty">未記入</span>'}</td></tr>`).join('')}</table>
+      <p class="hint">ワーク全体の記入 ${b.filled}/${b.total}（WORKの中身は本人のシートだけにあります）</p></div>`; }).join('');
+  document.getElementById('modal-root').innerHTML=`<div class="modal-bg" onmousedown="if(event.target===this)this._d=1" onclick="if(event.target===this&&this._d)closeModal()"><div class="modal gl-modal">
+    <div class="modal-h"><h3>${esc(c.studentNo||'')} ${esc(c.name)}｜目標シート</h3><div style="display:flex;gap:8px;align-items:center">${s?`<a class="btn sm" href="${esc(s.url)}" target="_blank" rel="noopener">シートを開く</a>`:''}<button class="icon-btn" onclick="closeModal()">✕</button></div></div>
+    <div class="modal-b">
+      ${!s?'<p class="hint">まだ目標シートを発行していません。</p>':`<p class="hint" style="margin-top:0">最終更新 ${goalAgo(G.life?.[cid]?.at||s.at)}・やりたいこと ✅${goalDone(wants)}/${wants.length}・習慣 ✅${goalDone(habits)}/${habits.length}</p>
+      <div class="gl-wrap"><table class="gl-t gl-main">${life}</table>
+        <div class="gl-sidecol">${day||dont.length?`<div class="gl-side"><table class="gl-t"><tr><td colspan="2" class="gl-band">理想の1日</td></tr>${day||'<tr><td colspan="2" class="gl-val"><span class="gl-empty">未記入</span></td></tr>'}
+          ${dont.length?`<tr><td colspan="2" class="gl-band">やらないこと</td></tr>${dont.map(x=>`<tr><td colspan="2" class="gl-val">${esc(x)}</td></tr>`).join('')}`:''}</table></div>`:''}${works}</div></div>`}
+    </div></div></div>`;
+}
+
 // ===================== 紹介FEE =====================
 // #region referral-core（計算ルールはここだけ。SSC/tests/ssc_referral.test.js がこの範囲をそのまま読み込んでテストする）
 const RF_MIN=6; // これ未満は0円。到達すると最初の1人目から対象
@@ -2576,6 +2682,7 @@ function drawForm(){
       <div style="display:flex;gap:8px;align-items:center">${!isLead&&c.status?`<span class="badge ${STATUS_BADGE[c.status]}">${c.status}</span>`:''}${isLead?`<span class="badge ${STAGE_BADGE[stageOf(c)]}">${esc(stageOf(c))}</span>`:''}<button class="icon-btn" onclick="closeModal()">✕</button></div></div>
     <div class="modal-b">
       ${summary}
+      ${!isLead&&c.id&&!c._enrolling?goalSec(c):''}
       ${!isLead&&c.id&&!c._enrolling?sukiSec(c):''}
       ${isLead?`<div class="sec"><div class="sec-t">アポイント</div><div class="fg">
         <div class="fl"><label>ステージ</label><select class="inp" id="f-stage"><option value="" ${c.stage!=='見送り'?'selected':''}>自動（日付で判定）：${autoStage(c)}</option><option value="見送り" ${c.stage==='見送り'?'selected':''}>見送り</option></select><div class="hint">アポイント日→調整済み、体験日→体験予定に自動で進みます</div></div>
@@ -2858,7 +2965,13 @@ function demoSeed(){
   const surveyData={forms:{sv1:{formUrl:'https://forms.gle/demo',closed:true},sv2:{formUrl:'https://forms.gle/demo'}},answers:{sv1:svS.map((c,i)=>svAns(c,i,0)),sv2:svS.map((c,i)=>svAns(c,i,1))}};
   const appr=n=>({id:uid(),name:n,approved:true,approvedAt:'2026-06-01',payable:true,note:'',createdAt:'2026-06-01'});
   const trainings=[{id:uid(),company:'株式会社サンプル商事',title:'新人営業研修（2日間）',date:m0+'-12',month:m0,amount:330000,paidDate:'',note:''}];
-  return {customers:cs,payments:ps,master:M,goals,marketing,expenses,trainings,referral:{referrers:[appr('Aさん'),appr('Bさん'),appr('Cさん')],months:{},baseDay:'end',log:[]},attendance,attendanceData,survey,surveyData};
+  const glS=cs.filter(c=>c.kind==='student'&&c.status==='契約中').slice(-3), glAt=new Date(Date.now()-864e5).toISOString();
+  const goalData={formUrl:'https://forms.gle/demo',folderUrl:'https://drive.google.com/demo',syncedAt:new Date().toISOString(),sheets:{},life:{},works:{winter2026:{title:'年末年始ワーク',from:'2026-12-13',to:'2027-01-05',shares:[['growth','2026年の成長・挑戦'],['strengths','自分の強み（3つ）'],['want','心からやりたいこと'],['possible','新しく見つけた可能性'],['wall','1/7に壁打ちしたいこと']],by:{}}}};
+  glS.forEach((c,i)=>{ goalData.sheets[c.id]={id:'demo'+i,url:'https://docs.google.com/spreadsheets/d/demo',email:'demo@example.com',shared:true,at:glAt,works:['winter2026']};
+    const f=i===2?{}:{mission:'人の可能性を広げる',purpose:'挑戦が当たり前の仲間を増やす',goalDue:'2036年',goalQual:'①営業の力で地元の会社を元気にする\n　理由：育ててもらった街に返したい\n②家族と年に2回は海外へ',goalQuant:'年収3,000万円・紹介だけで回る顧客基盤',me_work:'法人営業のチームリーダー',me_scale:'10人',me_words:'「ありがとう」「楽しもう」',me_place:'鎌倉',me_family:'妻・子ども2人',s1:'相手の本音を引き出す力',s2:'やり切る粘り',w1:'準備を後回しにする',yQual:'紹介が自然に生まれる営業になる',yQuant:'売上1,200万円・紹介10件',p1:'ヒアリング【5】→【8】',want1:'✅ 沖縄旅行',want2:'フルマラソン完走',want3:'本を月2冊読む',habit1:'✅ 朝の振り返り（毎日）',habit2:'筋トレ（週2）',t1:'6:30',a1:'起床・水を飲む',t2:'7:00',a2:'ジャーナル',dont1:'だらだらSNS'};
+    goalData.life[c.id]={f,filled:Object.keys(f).length,total:111,at:glAt};
+    goalData.works.winter2026.by[c.id]=i===2?{filled:0,total:53,share:{},at:glAt}:{filled:20+i*15,total:53,share:i?{growth:'初めて自分から紹介をお願いできた',strengths:'聞く力・粘り・場を明るくする',want:'地元の経営者の右腕になる',possible:'セミナーで話す側に回る',wall:'今の会社に残るか独立するか'}:{growth:'月の目標を3回達成した',want:'チームを持ちたい'},at:glAt}; });
+  return {customers:cs,payments:ps,master:M,goals,marketing,expenses,trainings,referral:{referrers:[appr('Aさん'),appr('Bさん'),appr('Cさん')],months:{},baseDay:'end',log:[]},attendance,attendanceData,goalData,survey,surveyData};
 }
 
 init();
