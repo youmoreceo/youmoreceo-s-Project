@@ -208,6 +208,7 @@ tr.undecided td:first-child{box-shadow:inset 3px 0 0 var(--amber)}
 .gl-band{background:#111;color:#fff;font-weight:700;text-align:center;padding:5px 8px!important}
 .gl-lab{background:#5f5f5f;color:#fff;font-weight:700;text-align:center;white-space:nowrap;width:1%;vertical-align:middle!important}
 .gl-val{background:#ececec;color:#111;white-space:normal;word-break:break-word}.gl-empty{color:#9a9a9a}
+.gl-sec{margin-top:16px}.gl-sec .gl-t+.gl-t{margin-top:10px}.gl-numt td{white-space:nowrap}.gl-numt .gl-m1,.gl-numt .num{text-align:right}.gl-plan{font-size:10px;color:#888}.gl-cur{outline:2px solid #111;outline-offset:-2px}
 .gl-share{border-top:1px solid var(--line,#e5e7eb);padding:10px 0}.gl-share-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
 .gl-kv{display:grid;grid-template-columns:150px 1fr;gap:8px;font-size:13px;padding:3px 0}.gl-kv span{color:var(--muted)}.gl-kv div{white-space:pre-wrap}
 @media (max-width:700px){.gl-kv{grid-template-columns:1fr}}
@@ -400,7 +401,7 @@ const S = {
   referral: { referrers:[], months:{}, baseDay:'end', log:[] },
   rfMonth: curYM(), rfDetail: null,
   attendance: { rounds:[] }, attendanceData: { forms:{}, answers:{} }, atCampus:'', atKind:'',
-  survey: { rounds:[] }, surveyData: { forms:{}, answers:{} }, goalData: { sheets:{}, life:{}, works:{} }, glCampus:'', svRound:'',
+  survey: { rounds:[] }, surveyData: { forms:{}, answers:{} }, goalData: { sheets:{}, life:{}, works:{}, num:{}, focus:{}, daily:{} }, glCampus:'', svRound:'',
   admin: 'no', userEmail: '',
 };
 
@@ -517,7 +518,7 @@ function campusStats(m,fyM){
 
 // ===================== データ層 =====================
 const Store = DEMO ? {
-  _k:'ssc_demo_v20',
+  _k:'ssc_demo_v21',
   _get(){ try{ return JSON.parse(localStorage.getItem(this._k)); }catch(e){ return null; } },
   _put(){ try{ localStorage.setItem(this._k, JSON.stringify({customers:S.customers,payments:S.payments,master:S.master,goals:S.goals,marketing:S.marketing,expenses:S.expenses,trainings:S.trainings,venues:S.venues,referral:S.referral,attendance:S.attendance,attendanceData:S.attendanceData,survey:S.survey,surveyData:S.surveyData,goalData:S.goalData})); }catch(e){} },
   async load(){ const d=this._get()||demoSeed(); Object.assign(S,{customers:d.customers,payments:d.payments,master:{...clone(DEFAULT_MASTER),...d.master},goals:d.goals||{},marketing:{...S.marketing,...(d.marketing||{})},expenses:d.expenses||[],trainings:d.trainings||[],venues:d.venues||[],referral:{...S.referral,...(d.referral||{})},attendance:d.attendance||S.attendance,attendanceData:d.attendanceData||S.attendanceData,survey:d.survey||S.survey,surveyData:d.surveyData||S.surveyData,goalData:d.goalData||S.goalData}); migrateGoals(); this._put(); },
@@ -537,7 +538,7 @@ const Store = DEMO ? {
     if(err){ throw err; }
     S.customers = c.data.map(r=>({...r.data, id:r.id, _created:r.created_at}));
     S.payments = p.data.map(r=>({...r.data, id:r.id}));
-    s.data.forEach(r=>{ if(r.key==='master') S.master={...clone(DEFAULT_MASTER),...r.data}; if(r.key==='goals') S.goals=r.data||{}; if(r.key==='marketing') S.marketing={...S.marketing,...r.data}; if(r.key==='expenses') S.expenses=Array.isArray(r.data)?r.data:[]; if(r.key==='trainings') S.trainings=Array.isArray(r.data)?r.data:[]; if(r.key==='venues') S.venues=Array.isArray(r.data)?r.data:[]; if(r.key==='referral') S.referral={...S.referral,...r.data}; if(r.key==='attendance') S.attendance={rounds:[],...r.data}; if(r.key==='attendance_data') S.attendanceData={forms:{},answers:{},...r.data}; if(r.key==='survey') S.survey={rounds:[],...r.data}; if(r.key==='survey_data') S.surveyData={forms:{},answers:{},...r.data}; if(r.key==='goal_data') S.goalData={sheets:{},life:{},works:{},...r.data}; });
+    s.data.forEach(r=>{ if(r.key==='master') S.master={...clone(DEFAULT_MASTER),...r.data}; if(r.key==='goals') S.goals=r.data||{}; if(r.key==='marketing') S.marketing={...S.marketing,...r.data}; if(r.key==='expenses') S.expenses=Array.isArray(r.data)?r.data:[]; if(r.key==='trainings') S.trainings=Array.isArray(r.data)?r.data:[]; if(r.key==='venues') S.venues=Array.isArray(r.data)?r.data:[]; if(r.key==='referral') S.referral={...S.referral,...r.data}; if(r.key==='attendance') S.attendance={rounds:[],...r.data}; if(r.key==='attendance_data') S.attendanceData={forms:{},answers:{},...r.data}; if(r.key==='survey') S.survey={rounds:[],...r.data}; if(r.key==='survey_data') S.surveyData={forms:{},answers:{},...r.data}; if(r.key==='goal_data') S.goalData={sheets:{},life:{},works:{},num:{},focus:{},daily:{},...r.data}; });
     if(migrateMaster()) await this.saveSetting('master');
     if(migrateGoals()) await this.saveSetting('goals');
     await sukiLoad();
@@ -1959,14 +1960,20 @@ async function attReload(){
 const glNUM='①②③④⑤⑥⑦⑧⑨'.split(''), glINT=n=>Array.from({length:n},(_,i)=>String(i+1));
 const gl3=(prefix,labels)=>{ const rows=[]; for(let i=0;i<labels.length;i+=3) rows.push(['three',labels.slice(i,i+3).map((l,j)=>[l,prefix+(i+j+1)])]); return rows; };
 const GOAL_LIFE=[].concat(
-  [['band','使命'],['full','mission']],[['band','人生目的'],['full','purpose']],
+  [['band','使命'],['full','mission']],
   [['band','人生GOAL'],['row','期日','goalDue'],['row','定性','goalQual'],['row','定量','goalQuant']],
-  [['band','GOALの自分'],['three',[['仕事','me_work'],['規模','me_scale'],['言葉','me_words']]],['three',[['住む場所','me_place'],['家族','me_family'],['思考','me_think']]],['three',[['人間関係','me_people'],['感情','me_feel'],['楽しい','me_fun']]],['three',[['思想','me_belief'],['しないこと','me_dont'],['その他','me_other']]]],
+  [['band','GOALの自分'],['three',[['仕事','me_work'],['年収','me_income'],['事業規模','me_scale']]],['three',[['住む場所','me_place'],['家族','me_family'],['思考','me_think']]],['three',[['人間関係','me_people'],['感情','me_feel'],['言葉','me_words']]],['three',[['思想','me_belief'],['しないこと','me_dont'],['その他','me_other']]]],
   [['band','自分の強み']],gl3('s',glNUM),[['band','弱点']],gl3('w',glNUM.slice(0,3)),
   [['band','1年GOAL'],['row','定性','yQual'],['row','定量','yQuant']],
   [['band','今年身につけたい力　例）コミュ力【6】→【9】']],gl3('p',glNUM.slice(0,6)),
   [['band','今年やりたいこと']],gl3('want',glINT(21)),[['band','今年身につける習慣']],gl3('habit',glINT(12))
 );
+const GOAL_YEAR=2027, glQS=[['q1','Q1｜1月〜3月'],['q2','Q2｜4月〜6月'],['q3','Q3｜7月〜9月'],['q4','Q4｜10月〜12月']];
+// 今の年が対象の年ならその月、前なら1月、後なら12月
+const glMonth=()=>{ const d=new Date(), y=d.getFullYear(); return y<GOAL_YEAR?1:y>GOAL_YEAR?12:d.getMonth()+1; };
+// 毎日の振り返り：直近7日（今日を含む）で書いた日数
+const glDaily7=cid=>{ const r=S.goalData.daily?.[cid]?.recent||[], from=new Date(Date.now()-6*864e5).toISOString().slice(0,10); return r.filter(x=>x.d>=from).length; };
+const glFmtN=v=>v==null?'':Number(v).toLocaleString('ja-JP');
 const goalWorksList=()=>Object.entries(S.goalData.works||{}).map(([id,w])=>({id,...w})).sort((a,b)=>(b.from||'').localeCompare(a.from||''));
 const goalPct=(x)=>x&&x.total?Math.round(x.filled/x.total*100):0;
 const goalBar=(x)=>x?`<span class="gl-bar"><i style="width:${goalPct(x)}%"></i></span> <span class="num" style="font-size:12px;color:var(--muted)">${x.filled}/${x.total}</span>`:'<span style="color:var(--muted)">—</span>';
@@ -1980,7 +1987,7 @@ async function goalReload(){
   if(DEMO) return;
   const {data,error}=await sb.from('ssc_settings').select('data').eq('key','goal_data').maybeSingle();
   if(error) return console.error(error);
-  S.goalData={sheets:{},life:{},works:{},...(data?.data||{})};
+  S.goalData={sheets:{},life:{},works:{},num:{},focus:{},daily:{},...(data?.data||{})};
   if(S.view==='mygoal' && !document.getElementById('modal-root').innerHTML) render();
 }
 async function goalCopyForm(){
@@ -1996,7 +2003,7 @@ function viewMyGoal(){
   const rows=list.map(c=>{ const s=G.sheets?.[c.id], l=G.life?.[c.id];
     return `<tr><td><small><b>${esc(c.studentNo||'')}</b></small><br><a href="#" class="nm" onclick="openGoalFocus('${c.id}');return false">${esc(c.name)}</a></td><td>${esc(c.campus||'—')}</td>
       <td>${s?(s.shared===false?'<span class="badge b-pause">共有できていない</span>':'<span class="badge b-on">発行済み</span>'):'<span class="badge b-end">未発行</span>'}</td>
-      <td>${s?goalBar(l):''}</td>${works.map(w=>`<td>${s?goalBar(w.by?.[c.id]):''}</td>`).join('')}
+      <td>${s?goalBar(l):''}</td><td>${s?(G.daily?.[c.id]?`<span class="num">${glDaily7(c.id)}</span><span style="font-size:12px;color:var(--muted)">/7日</span>`:'<span style="color:var(--muted)">—</span>'):''}</td>${works.map(w=>`<td>${s?goalBar(w.by?.[c.id]):''}</td>`).join('')}
       <td style="font-size:12px;color:var(--muted)">${s?goalAgo(l?.at||s.at):''}</td>
       <td style="white-space:nowrap">${s?`<button class="btn sm" onclick="openGoalFocus('${c.id}')">面談画面</button> <a class="btn ghost sm" href="${esc(s.url)}" target="_blank" rel="noopener">シート</a>`:''}</td></tr>`; }).join('');
   const shareCards=works.map(w=>{ const got=list.filter(c=>Object.keys(w.by?.[c.id]?.share||{}).length);
@@ -2005,14 +2012,14 @@ function viewMyGoal(){
       ${got.length?got.map(c=>`<div class="gl-share"><div class="gl-share-h"><b>${esc(c.studentNo)} ${esc(c.name)}</b><button class="btn ghost sm" onclick="openGoalFocus('${c.id}')">面談画面</button></div>
         ${(w.shares||[]).map(([k,l])=>w.by[c.id].share[k]?`<div class="gl-kv"><span>${esc(l)}</span><div>${esc(w.by[c.id].share[k])}</div></div>`:'').join('')}</div>`).join(''):'<p class="hint">まだ誰も書いていません</p>'}
     </div>`; }).join('');
-  return `<div class="head"><div><h2>目標シート</h2><p>生徒それぞれの人生GOALと内省ワーク${G.syncedAt?`・最終取り込み ${new Date(G.syncedAt).toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}`:''}</p></div></div>
+  return `<div class="head"><div><h2>目標シート</h2><p>生徒それぞれの人生GOAL・数値・フォーカス・毎日の振り返り・内省ワーク${G.syncedAt?`・最終取り込み ${new Date(G.syncedAt).toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}`:''}</p></div></div>
     <div class="card"><h3>発行フォーム <small>発行済み ${issued} / ${list.length}名</small></h3>
       ${G.formUrl?`<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn primary sm" onclick="goalCopyForm()">フォームのリンクをコピー</button><a class="btn sm" href="${esc(G.formUrl)}" target="_blank" rel="noopener">開く</a>${G.folderUrl?`<a class="btn ghost sm" href="${esc(G.folderUrl)}" target="_blank" rel="noopener">シートのフォルダ</a>`:''}</div>
       <p class="hint" style="margin-top:8px">このリンクを生徒全員に送ってください。名前とGoogleアカウントのメールを送信すると、本人専用のシートができてメールで届きます。シートを開けるのは本人と運営だけです。書いた内容は1時間ごとにここへ取り込まれます。</p>`
       :'<p class="hint">まだフォームがありません。Apps Script「SSC申込・skill」で <b>setupGoalSheets</b> を1回実行すると、ここにリンクが出ます。</p>'}
     </div>
     <div class="toolbar" style="margin-top:16px"><select class="inp" onchange="S.glCampus=this.value;render()">${opt([...CAMPUSES.map(x=>[x,x]),['none','未設定']],C,'校：すべて')}</select></div>
-    <div class="tbl-wrap"><table><thead><tr><th>学籍番号・氏名</th><th>校</th><th>シート</th><th>人生GOAL</th>${works.map(w=>`<th>${esc(w.title)}</th>`).join('')}<th>最終更新</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="9" class="hint">生徒がいません</td></tr>'}</tbody></table></div>
+    <div class="tbl-wrap"><table><thead><tr><th>学籍番号・氏名</th><th>校</th><th>シート</th><th>人生GOAL</th><th>振り返り<br><small>直近7日</small></th>${works.map(w=>`<th>${esc(w.title)}</th>`).join('')}<th>最終更新</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="10" class="hint">生徒がいません</td></tr>'}</tbody></table></div>
     ${shareCards}`;
 }
 function goalSec(c){
@@ -2022,8 +2029,38 @@ function goalSec(c){
   const l=G.life?.[c.id], f=l?.f||{};
   return `<div class="sec"><div class="sec-t">目標シート</div>
     ${f.goalQuant||f.yQuant?`<div class="gl-kv"><span>人生GOAL（定量）</span><div>${esc(f.goalQuant||'—')}</div></div><div class="gl-kv"><span>1年GOAL（定量）</span><div>${esc(f.yQuant||'—')}</div></div>`:''}
-    <p class="hint" style="margin:6px 0">人生GOAL ${goalBar(l)}　${goalWorksList().map(w=>`${esc(w.title)} ${goalBar(w.by?.[c.id])}`).join('　')}　最終更新 ${goalAgo(l?.at||s.at)}</p>
+    <p class="hint" style="margin:6px 0">人生GOAL ${goalBar(l)}　毎日の振り返り 直近7日 ${glDaily7(c.id)}日　${goalWorksList().map(w=>`${esc(w.title)} ${goalBar(w.by?.[c.id])}`).join('　')}　最終更新 ${goalAgo(l?.at||s.at)}</p>
     <div style="display:flex;gap:8px"><button class="btn primary sm" onclick="openGoalFocus('${c.id}')">面談画面で見る</button><a class="btn sm" href="${esc(s.url)}" target="_blank" rel="noopener">シートを開く</a></div></div>`;
+}
+// 面談画面の下半分：数値管理・フォーカス・毎日の振り返り
+function glNumSec(cid){
+  const N=S.goalData.num?.[cid], items=N?.items||[], cm=glMonth();
+  if(!items.length) return `<div class="gl-sec"><table class="gl-t"><tr><td class="gl-band">${GOAL_YEAR}年 数値GOAL</td></tr><tr><td class="gl-val"><span class="gl-empty">未記入</span></td></tr></table></div>`;
+  const sum=a=>a.reduce((x,v)=>x+(v||0),0), has=a=>a.some(v=>v!=null);
+  const rows=items.map(it=>{ const act=sum(it.actual), pct=it.target?Math.round(act/it.target*100):null;
+    return `<tr><td class="gl-lab" style="text-align:left">${esc(it.name)}${it.unit?`<small style="font-weight:400">（${esc(it.unit)}）</small>`:''}</td>
+      <td class="gl-val num">${esc(it.targetText||'')}</td><td class="gl-val num"><b>${has(it.actual)?glFmtN(act):''}</b></td><td class="gl-val num">${pct==null||!has(it.actual)?'':pct+'%'}</td>
+      ${it.actual.map((v,m)=>`<td class="gl-val num gl-m${m+1===cm?' gl-cur':''}">${glFmtN(v)}${it.plan[m]!=null?`<div class="gl-plan">目標 ${glFmtN(it.plan[m])}</div>`:''}</td>`).join('')}</tr>`; }).join('');
+  return `<div class="gl-sec"><div style="overflow-x:auto"><table class="gl-t gl-numt"><tr><td colspan="16" class="gl-band">${GOAL_YEAR}年 数値GOAL・実績</td></tr>
+    <tr><td class="gl-lab">項目</td><td class="gl-lab">年間目標</td><td class="gl-lab">累計実績</td><td class="gl-lab">達成率</td>${glINT(12).map(m=>`<td class="gl-lab${+m===cm?' gl-cur':''}">${m}月</td>`).join('')}</tr>${rows}</table></div>
+    ${items.some(it=>it.memo)?items.filter(it=>it.memo).map(it=>`<div class="gl-kv"><span>${esc(it.name)}の理由</span><div>${esc(it.memo)}</div></div>`).join(''):''}</div>`;
+}
+function glFocusSec(cid){
+  const F=S.goalData.focus?.[cid]?.f||{}, cq='q'+Math.ceil(glMonth()/3);
+  const v=k=>F[k]?esc(F[k]).replace(/\n/g,'<br>'):'<span class="gl-empty">未記入</span>';
+  const qs=glQS.filter(([q])=>q===cq||Object.keys(F).some(k=>k.startsWith(q+'_')));
+  return `<div class="gl-sec">${qs.map(([q,t])=>`<table class="gl-t"><tr><td colspan="4" class="gl-band">フォーカス｜${esc(t)}${q===cq?'（今のクール）':''}</td></tr>
+    <tr><td class="gl-lab">テーマ</td><td colspan="3" class="gl-val">${v(q+'_theme')}</td></tr>
+    <tr><td class="gl-lab"></td><td class="gl-lab">注力すること</td><td class="gl-lab">3か月後のゴール</td><td class="gl-lab">毎週やる行動</td></tr>
+    ${[1,2,3].filter(k=>k===1||F[q+'_f'+k]||F[q+'_g'+k]||F[q+'_a'+k]).map(k=>`<tr><td class="gl-lab">${glNUM[k-1]}</td><td class="gl-val">${v(q+'_f'+k)}</td><td class="gl-val">${v(q+'_g'+k)}</td><td class="gl-val">${v(q+'_a'+k)}</td></tr>`).join('')}
+    ${F[q+'_good']||F[q+'_next']?`<tr><td class="gl-lab">できたこと</td><td colspan="3" class="gl-val">${v(q+'_good')}</td></tr><tr><td class="gl-lab">次に活かすこと</td><td colspan="3" class="gl-val">${v(q+'_next')}</td></tr>`:''}</table>`).join('')}</div>`;
+}
+function glDailySec(cid){
+  const D=S.goalData.daily?.[cid], r=(D?.recent||[]).slice(0,7), wd=d=>'日月火水木金土'[new Date(d+'T00:00:00').getDay()];
+  return `<div class="gl-sec"><table class="gl-t"><tr><td colspan="5" class="gl-band">毎日の振り返り${D?`（書いた日 合計${D.days}日・直近7日で${glDaily7(cid)}日）`:''}</td></tr>
+    ${r.length?`<tr><td class="gl-lab">日付</td><td class="gl-lab">点数</td><td class="gl-lab">今日できたこと・成果</td><td class="gl-lab">うまくいかなかったこと・気づき</td><td class="gl-lab">明日いちばん大事なこと</td></tr>
+    ${r.map(x=>`<tr><td class="gl-lab">${+x.d.slice(5,7)}/${+x.d.slice(8,10)}（${wd(x.d)}）</td><td class="gl-val num" style="text-align:center">${esc(x.score||'')}</td><td class="gl-val">${esc(x.good||'')}</td><td class="gl-val">${esc(x.bad||'')}</td><td class="gl-val">${esc(x.next||'')}</td></tr>`).join('')}`
+    :'<tr><td colspan="5" class="gl-val"><span class="gl-empty">まだ書いていません</span></td></tr>'}</table></div>`;
 }
 // 面談画面：その生徒1人分だけを大きく出す（画面共有しても他の生徒が映らない）
 function openGoalFocus(cid){
@@ -2036,7 +2073,6 @@ function openGoalFocus(cid){
     return `<tr>${it[1].map(([l,k])=>`<td class="gl-lab">${esc(l)}</td><td class="gl-val">${v(k)}</td>`).join('')}</tr>`;
   }).join('');
   const day=Array.from({length:18},(_,i)=>i+1).filter(i=>f['t'+i]||f['a'+i]).map(i=>`<tr><td class="gl-lab">${esc(f['t'+i]||'')}</td><td class="gl-val">${esc(f['a'+i]||'')}</td></tr>`).join('');
-  const dont=[1,2,3,4,5].map(i=>f['dont'+i]).filter(Boolean);
   const wants=glINT(21).map(i=>f['want'+i]).filter(Boolean), habits=glINT(12).map(i=>f['habit'+i]).filter(Boolean);
   const works=goalWorksList().map(w=>{ const b=w.by?.[cid]; if(!b) return '';
     return `<div class="gl-side"><table class="gl-t"><tr><td colspan="2" class="gl-band">${esc(w.title)}｜総まとめ</td></tr>
@@ -2047,8 +2083,8 @@ function openGoalFocus(cid){
     <div class="modal-b">
       ${!s?'<p class="hint">まだ目標シートを発行していません。</p>':`<p class="hint" style="margin-top:0">最終更新 ${goalAgo(G.life?.[cid]?.at||s.at)}・やりたいこと ✅${goalDone(wants)}/${wants.length}・習慣 ✅${goalDone(habits)}/${habits.length}</p>
       <div class="gl-wrap"><table class="gl-t gl-main">${life}</table>
-        <div class="gl-sidecol">${day||dont.length?`<div class="gl-side"><table class="gl-t"><tr><td colspan="2" class="gl-band">理想の1日</td></tr>${day||'<tr><td colspan="2" class="gl-val"><span class="gl-empty">未記入</span></td></tr>'}
-          ${dont.length?`<tr><td colspan="2" class="gl-band">やらないこと</td></tr>${dont.map(x=>`<tr><td colspan="2" class="gl-val">${esc(x)}</td></tr>`).join('')}`:''}</table></div>`:''}${works}</div></div>`}
+        <div class="gl-sidecol">${day?`<div class="gl-side"><table class="gl-t"><tr><td colspan="2" class="gl-band">理想の1日</td></tr>${day}</table></div>`:''}${works}</div></div>
+      ${glNumSec(cid)}${glFocusSec(cid)}${glDailySec(cid)}`}
     </div></div></div>`;
 }
 
@@ -2971,9 +3007,16 @@ function demoSeed(){
   const trainings=[{id:uid(),company:'株式会社サンプル商事',title:'新人営業研修（2日間）',date:m0+'-12',month:m0,amount:330000,paidDate:'',note:''}];
   const glS=cs.filter(c=>c.kind==='student'&&c.status==='契約中').slice(-3), glAt=new Date(Date.now()-864e5).toISOString();
   const goalData={formUrl:'https://forms.gle/demo',folderUrl:'https://drive.google.com/demo',syncedAt:new Date().toISOString(),sheets:{},life:{},works:{winter2026:{title:'年末年始ワーク',from:'2026-12-13',to:'2027-01-05',shares:[['growth','2026年の成長・挑戦'],['strengths','自分の強み（3つ）'],['want','心からやりたいこと'],['possible','新しく見つけた可能性'],['wall','1/7に壁打ちしたいこと']],by:{}}}};
+  goalData.num={};goalData.focus={};goalData.daily={};
   glS.forEach((c,i)=>{ goalData.sheets[c.id]={id:'demo'+i,url:'https://docs.google.com/spreadsheets/d/demo',email:'demo@example.com',shared:true,at:glAt,works:['winter2026']};
-    const f=i===2?{}:{mission:'人の可能性を広げる',purpose:'挑戦が当たり前の仲間を増やす',goalDue:'2036年',goalQual:'①営業の力で地元の会社を元気にする\n　理由：育ててもらった街に返したい\n②家族と年に2回は海外へ',goalQuant:'年収3,000万円・紹介だけで回る顧客基盤',me_work:'法人営業のチームリーダー',me_scale:'10人',me_words:'「ありがとう」「楽しもう」',me_place:'鎌倉',me_family:'妻・子ども2人',s1:'相手の本音を引き出す力',s2:'やり切る粘り',w1:'準備を後回しにする',yQual:'紹介が自然に生まれる営業になる',yQuant:'売上1,200万円・紹介10件',p1:'ヒアリング【5】→【8】',want1:'✅ 沖縄旅行',want2:'フルマラソン完走',want3:'本を月2冊読む',habit1:'✅ 朝の振り返り（毎日）',habit2:'筋トレ（週2）',t1:'6:30',a1:'起床・水を飲む',t2:'7:00',a2:'ジャーナル',dont1:'だらだらSNS'};
-    goalData.life[c.id]={f,filled:Object.keys(f).length,total:111,at:glAt};
+    const f=i===2?{}:{mission:'人の可能性を広げる',goalDue:'2036年',goalQual:'①営業の力で地元の会社を元気にする\n　理由：育ててもらった街に返したい\n②家族と年に2回は海外へ',goalQuant:'年収3,000万円・紹介だけで回る顧客基盤',me_work:'法人営業のチームリーダー',me_income:'3,000万円',me_scale:'3事業・従業員20人',me_words:'「ありがとう」「楽しもう」',me_place:'鎌倉',me_family:'妻・子ども2人',s1:'相手の本音を引き出す力',s2:'やり切る粘り',w1:'準備を後回しにする',yQual:'紹介が自然に生まれる営業になる',yQuant:'売上1,200万円・紹介10件',p1:'ヒアリング【5】→【8】',want1:'✅ 沖縄旅行',want2:'フルマラソン完走',want3:'本を月2冊読む',habit1:'✅ 朝の振り返り（毎日）',habit2:'筋トレ（週2）',t1:'6:30',a1:'起床・水を飲む',t2:'7:00',a2:'ジャーナル',me_dont:'だらだらSNS'};
+    goalData.life[c.id]={f,filled:Object.keys(f).length,total:105,at:glAt};
+    goalData.sheets[c.id].tabs={life:2,num:1,focus:1,daily:1};
+    if(i!==2){
+      goalData.num[c.id]={at:glAt,items:[{name:'売上',unit:'万円',target:1200,targetText:'1200',memo:'独立に向けて、今の倍を目指す',plan:Array(12).fill(100),actual:[90,120,null,null,null,null,null,null,null,null,null,null]},{name:'契約数',unit:'件',target:24,targetText:'24',memo:'',plan:Array(12).fill(2),actual:[2,1,null,null,null,null,null,null,null,null,null,null]}]};
+      goalData.focus[c.id]={at:glAt,f:{q1_theme:'紹介で契約が生まれる型をつくる',q1_f1:'既存客への紹介依頼',q1_g1:'紹介から5件の商談',q1_a1:'毎週3人に紹介をお願いする',q1_f2:'朝の振り返り',q1_g2:'90日続ける',q1_a2:'毎朝10分ジャーナル'}};
+      goalData.daily[c.id]={at:glAt,days:12,last:dAt(0),recent:[0,1,2,4,5].map(k=>({d:dAt(-k),good:['紹介を2件もらえた','新規アポ1件','提案書を仕上げた','朝活を続けられた','お客様に感謝された'][k%5],bad:k%2?'移動の時間を使えなかった':'',next:'A社への提案',score:String(7+k%3)}))};
+    }
     goalData.works.winter2026.by[c.id]=i===2?{filled:0,total:53,share:{},at:glAt}:{filled:20+i*15,total:53,share:i?{growth:'初めて自分から紹介をお願いできた',strengths:'聞く力・粘り・場を明るくする',want:'地元の経営者の右腕になる',possible:'セミナーで話す側に回る',wall:'今の会社に残るか独立するか'}:{growth:'月の目標を3回達成した',want:'チームを持ちたい'},at:glAt}; });
   return {customers:cs,payments:ps,master:M,goals,marketing,expenses,trainings,referral:{referrers:[appr('Aさん'),appr('Bさん'),appr('Cさん')],months:{},baseDay:'end',log:[]},attendance,attendanceData,goalData,survey,surveyData};
 }
