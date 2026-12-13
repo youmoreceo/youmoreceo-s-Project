@@ -1971,6 +1971,9 @@ const goalWorksList=()=>Object.entries(S.goalData.works||{}).map(([id,w])=>({id,
 const goalPct=(x)=>x&&x.total?Math.round(x.filled/x.total*100):0;
 const goalBar=(x)=>x?`<span class="gl-bar"><i style="width:${goalPct(x)}%"></i></span> <span class="num" style="font-size:12px;color:var(--muted)">${x.filled}/${x.total}</span>`:'<span style="color:var(--muted)">—</span>';
 const goalAgo=iso=>{ if(!iso) return '—'; const d=Math.floor((Date.now()-new Date(iso))/864e5); return d<=0?'今日':d===1?'昨日':d+'日前'; };
+// テスト用の人（SSC000 岡部 真）は生徒データにいないので、ここで足す
+const GOAL_TEST_C={id:'test',studentNo:'SSC000',name:'岡部 真（テスト）',campus:'',status:'契約中'};
+const goalC=id=>id==='test'?GOAL_TEST_C:byId(id);
 const goalDone=list=>list.filter(v=>/^\s*(✅|☑|✔)/.test(v||'')).length;
 
 async function goalReload(){
@@ -1989,6 +1992,7 @@ function viewMyGoal(){
   const opt=(arr,cur,all)=>`<option value="">${all}</option>`+arr.map(([v,l])=>`<option value="${esc(v)}" ${v===cur?'selected':''}>${esc(l)}</option>`).join('');
   const list=students().filter(c=>c.status!=='契約終了' && (!C||(C==='none'?!c.campus:c.campus===C))).sort((a,b)=>(b.studentNo||'').localeCompare(a.studentNo||''));
   const issued=list.filter(c=>G.sheets?.[c.id]).length;
+  if(G.sheets?.test && !C) list.push(GOAL_TEST_C);
   const rows=list.map(c=>{ const s=G.sheets?.[c.id], l=G.life?.[c.id];
     return `<tr><td><small><b>${esc(c.studentNo||'')}</b></small><br><a href="#" class="nm" onclick="openGoalFocus('${c.id}');return false">${esc(c.name)}</a></td><td>${esc(c.campus||'—')}</td>
       <td>${s?(s.shared===false?'<span class="badge b-pause">共有できていない</span>':'<span class="badge b-on">発行済み</span>'):'<span class="badge b-end">未発行</span>'}</td>
@@ -2023,7 +2027,7 @@ function goalSec(c){
 }
 // 面談画面：その生徒1人分だけを大きく出す（画面共有しても他の生徒が映らない）
 function openGoalFocus(cid){
-  const c=byId(cid), G=S.goalData, s=G.sheets?.[cid], f=G.life?.[cid]?.f||{};
+  const c=goalC(cid), G=S.goalData, s=G.sheets?.[cid], f=G.life?.[cid]?.f||{};
   const v=k=>f[k]?esc(f[k]).replace(/\n/g,'<br>'):'<span class="gl-empty">未記入</span>';
   const life=GOAL_LIFE.map(it=>{
     if(it[0]==='band') return `<tr><td colspan="6" class="gl-band">${esc(it[1])}</td></tr>`;
