@@ -768,13 +768,16 @@ async function init(){
   if(session){
     showApp(session.user.email);
   }
-  sb.auth.onAuthStateChange((_,session)=>{
-    if(session) showApp(session.user.email);
-    else showLogin();
+  // ログインし直したときだけ読み込む（トークン更新やタブに戻ったときに読み直すと、編集中の内容が消える）
+  sb.auth.onAuthStateChange((event,session)=>{
+    if(!session) showLogin();
+    else if(!appShown) showApp(session.user.email);
   });
 }
 
+let appShown = false;
 async function showApp(email){
+  appShown = true;
   document.getElementById('login-overlay').style.display='none';
   document.getElementById('sidebar-user-email').textContent=email||'';
   await loadAll();
@@ -787,6 +790,7 @@ async function showApp(email){
 }
 
 function showLogin(){
+  appShown = false;
   document.getElementById('main-app').style.display='none';
   document.getElementById('login-overlay').style.display='flex';
   document.getElementById('login-error').textContent='';
@@ -4116,15 +4120,13 @@ let installmentsData = [];
 function syncChecklistFromDOM(){
   const el = document.getElementById('checklist-editor');
   if(!el) return;
-  el.querySelectorAll('input[data-cl-section]:not([data-cl-item])').forEach(inp=>{
-    const si = +inp.dataset.clSection;
-    if(appoChecklist[si]) appoChecklist[si].section = inp.value;
-  });
-  el.querySelectorAll('input[data-cl-item]').forEach(inp=>{
-    const si = +inp.dataset.clSection, ii = +inp.dataset.clItem;
-    if(appoChecklist[si] && ii < appoChecklist[si].items.length)
-      appoChecklist[si].items[ii] = inp.value;
-  });
+  // 画面に見えている内容をそのまま正とする（裏でデータが読み直されても、ずれて消えたり重複したりしない）
+  const secs = [...el.querySelectorAll('input[data-cl-section]:not([data-cl-item])')];
+  if(!secs.length) return;
+  appoChecklist = secs.map(inp=>({
+    section: inp.value,
+    items: [...el.querySelectorAll(`input[data-cl-item][data-cl-section="${inp.dataset.clSection}"]`)].map(i=>i.value)
+  }));
 }
 
 function renderSettings(){
@@ -4231,6 +4233,7 @@ async function postAppointmentToSheet(obj){
 }
 
 async function saveChecklistSettings(){
+  syncChecklistFromDOM();
   const {error}=await sb.from('goals').upsert({period_key:'appo_checklist', data:appoChecklist});
   if(error) return alert('保存失敗: '+error.message);
   alert('チェックリストを保存しました');
