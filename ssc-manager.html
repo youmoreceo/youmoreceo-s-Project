@@ -518,7 +518,7 @@ function campusStats(m,fyM){
 
 // ===================== データ層 =====================
 const Store = DEMO ? {
-  _k:'ssc_demo_v21',
+  _k:'ssc_demo_v22',
   _get(){ try{ return JSON.parse(localStorage.getItem(this._k)); }catch(e){ return null; } },
   _put(){ try{ localStorage.setItem(this._k, JSON.stringify({customers:S.customers,payments:S.payments,master:S.master,goals:S.goals,marketing:S.marketing,expenses:S.expenses,trainings:S.trainings,venues:S.venues,referral:S.referral,attendance:S.attendance,attendanceData:S.attendanceData,survey:S.survey,surveyData:S.surveyData,goalData:S.goalData})); }catch(e){} },
   async load(){ const d=this._get()||demoSeed(); Object.assign(S,{customers:d.customers,payments:d.payments,master:{...clone(DEFAULT_MASTER),...d.master},goals:d.goals||{},marketing:{...S.marketing,...(d.marketing||{})},expenses:d.expenses||[],trainings:d.trainings||[],venues:d.venues||[],referral:{...S.referral,...(d.referral||{})},attendance:d.attendance||S.attendance,attendanceData:d.attendanceData||S.attendanceData,survey:d.survey||S.survey,surveyData:d.surveyData||S.surveyData,goalData:d.goalData||S.goalData}); migrateGoals(); this._put(); },
@@ -3006,7 +3006,7 @@ function demoSeed(){
   const appr=n=>({id:uid(),name:n,approved:true,approvedAt:'2026-06-01',payable:true,note:'',createdAt:'2026-06-01'});
   const trainings=[{id:uid(),company:'株式会社サンプル商事',title:'新人営業研修（2日間）',date:m0+'-12',month:m0,amount:330000,paidDate:'',note:''}];
   const glS=cs.filter(c=>c.kind==='student'&&c.status==='契約中').slice(-3), glAt=new Date(Date.now()-864e5).toISOString();
-  const goalData={formUrl:'https://forms.gle/demo',folderUrl:'https://drive.google.com/demo',syncedAt:new Date().toISOString(),sheets:{},life:{},works:{winter2026:{title:'年末年始ワーク',from:'2026-12-13',to:'2027-01-05',shares:[['growth','2026年の成長・挑戦'],['strengths','自分の強み（3つ）'],['want','心からやりたいこと'],['possible','新しく見つけた可能性'],['wall','1/7に壁打ちしたいこと']],by:{}}}};
+  const goalData={formUrl:'https://forms.gle/demo',folderUrl:'https://drive.google.com/demo',syncedAt:new Date().toISOString(),sheets:{},life:{},works:{winter2026:{title:'年末年始ワーク',from:'2026-12-13',to:'2027-01-05',shares:[['core','大切にしたい価値観・キーワード（3つ）'],['strengths','自分の強み（3つ）'],['growth','2026年の成長・挑戦'],['possible','新しく見つけた可能性'],['wall','1/7に壁打ちしたいこと']],by:{}}}};
   goalData.num={};goalData.focus={};goalData.daily={};
   glS.forEach((c,i)=>{ goalData.sheets[c.id]={id:'demo'+i,url:'https://docs.google.com/spreadsheets/d/demo',email:'demo@example.com',shared:true,at:glAt,works:['winter2026']};
     const f=i===2?{}:{mission:'人の可能性を広げる',goalDue:'2036年',goalQual:'①営業の力で地元の会社を元気にする\n　理由：育ててもらった街に返したい\n②家族と年に2回は海外へ',goalQuant:'年収3,000万円・紹介だけで回る顧客基盤',me_work:'法人営業のチームリーダー',me_income:'3,000万円',me_scale:'3事業・従業員20人',me_words:'「ありがとう」「楽しもう」',me_place:'鎌倉',me_family:'妻・子ども2人',s1:'相手の本音を引き出す力',s2:'やり切る粘り',w1:'準備を後回しにする',yQual:'紹介が自然に生まれる営業になる',yQuant:'売上1,200万円・紹介10件',p1:'ヒアリング【5】→【8】',want1:'✅ 沖縄旅行',want2:'フルマラソン完走',want3:'本を月2冊読む',habit1:'✅ 朝の振り返り（毎日）',habit2:'筋トレ（週2）',t1:'6:30',a1:'起床・水を飲む',t2:'7:00',a2:'ジャーナル',me_dont:'だらだらSNS'};
@@ -3017,7 +3017,7 @@ function demoSeed(){
       goalData.focus[c.id]={at:glAt,f:{q1_theme:'紹介で契約が生まれる型をつくる',q1_f1:'既存客への紹介依頼',q1_g1:'紹介から5件の商談',q1_a1:'毎週3人に紹介をお願いする',q1_f2:'朝の振り返り',q1_g2:'90日続ける',q1_a2:'毎朝10分ジャーナル'}};
       goalData.daily[c.id]={at:glAt,days:12,last:dAt(0),recent:[0,1,2,4,5].map(k=>({d:dAt(-k),good:['紹介を2件もらえた','新規アポ1件','提案書を仕上げた','朝活を続けられた','お客様に感謝された'][k%5],bad:k%2?'移動の時間を使えなかった':'',next:'A社への提案',score:String(7+k%3)}))};
     }
-    goalData.works.winter2026.by[c.id]=i===2?{filled:0,total:53,share:{},at:glAt}:{filled:20+i*15,total:53,share:i?{growth:'初めて自分から紹介をお願いできた',strengths:'聞く力・粘り・場を明るくする',want:'地元の経営者の右腕になる',possible:'セミナーで話す側に回る',wall:'今の会社に残るか独立するか'}:{growth:'月の目標を3回達成した',want:'チームを持ちたい'},at:glAt}; });
+    goalData.works.winter2026.by[c.id]=i===2?{filled:0,total:57,share:{},at:glAt}:{filled:20+i*15,total:57,share:i?{growth:'初めて自分から紹介をお願いできた',strengths:'聞く力・粘り・場を明るくする',core:'自由・貢献・仲間',possible:'セミナーで話す側に回る',wall:'今の会社に残るか独立するか'}:{growth:'月の目標を3回達成した',core:'挑戦・成長・家族'},at:glAt}; });
   return {customers:cs,payments:ps,master:M,goals,marketing,expenses,trainings,referral:{referrers:[appr('Aさん'),appr('Bさん'),appr('Cさん')],months:{},baseDay:'end',log:[]},attendance,attendanceData,goalData,survey,surveyData};
 }
 

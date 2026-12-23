@@ -2021,7 +2021,11 @@ function openCustomerDetail(id){
         <div class="info-row"><span class="info-label">購入サービス</span><div>${(c.services||[]).map(s=>`<span class="badge ${SVC_BADGE[s]||'badge-gray'}" style="margin:1px">${s}</span>`).join('')||'—'}</div></div>
         ${(c.services||[]).includes('長期1on1コーチング')&&c.longtermMonths?`<div class="info-row"><span class="info-label">長期1on1契約期間</span><span>${c.longtermMonths}ヶ月</span></div>`:''}
         ${(c.services||[]).includes('SSC')&&c.bizMonths?`<div class="info-row"><span class="info-label">BIZ契約期間</span><span>${c.bizMonths}ヶ月</span></div>`:''}
-        <div class="info-row"><span class="info-label">契約金額</span><span class="fw-500" style="color:var(--accent)">${c.price?fmtY(c.price):'—'}</span></div>
+        <div class="info-row"><span class="info-label">契約金額</span><span class="fw-500" style="color:var(--accent)">${c.frontResult==='transitioned'?[c.frontPrice?`F: ${fmtY(c.frontPrice)}`:'',c.longtermPrice?`長: ${fmtY(c.longtermPrice)}`:''].filter(Boolean).join(' / '):(c.price?fmtY(c.price):'—')}</span></div>
+        ${c.frontResult==='transitioned'?`
+        <div class="info-row"><span class="info-label">フロント</span><span>${[c.frontHasInvoice?'📄 請求書':'',c.frontIsCard?'💳 カード':''].filter(Boolean).join('　')||'—'}</span></div>
+        <div class="info-row"><span class="info-label">長期1on1</span><span>${[c.longtermHasInvoice?'📄 請求書':'',c.longtermIsCard?'💳 カード':''].filter(Boolean).join('　')||'—'}</span></div>`
+        :`<div class="info-row"><span class="info-label">請求・決済</span><span>${[c.hasInvoice?'📄 請求書':'',c.isCard?'💳 カード':''].filter(Boolean).join('　')||'—'}</span></div>`}
         <div class="info-row"><span class="info-label">合計支払</span><span class="fw-500">${fmtY(total)}</span></div>
       </div>
     </div>
