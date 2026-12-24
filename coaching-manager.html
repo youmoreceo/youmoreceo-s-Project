@@ -1979,10 +1979,10 @@ function renderCustomers() {
       <td class="text-xs text-muted">${c.gender||''}</td>
       <td>${(c.services||[]).map(s=>`<span class="badge ${SVC_BADGE[s]||'badge-gray'}" style="margin:1px;font-size:10px">${s}</span>`).join('')}</td>
       <td class="text-xs text-muted">${c.contractStart||''} ${c.contractEnd?'〜 '+c.contractEnd:''}</td>
-      <td class="text-xs text-muted">${c.frontResult==='transitioned'
+      <td class="text-xs text-muted">${(c.frontResult==='transitioned'||((c.frontPrice||0)>0&&(c.longtermPrice||0)>0))
         ? `<div>${c.frontRevenueDate||'—'} <span style="font-size:10px;color:#7c3aed">F</span></div><div>${c.longtermRevenueDate||'—'} <span style="font-size:10px;color:#2563eb">長</span></div>`
         : (c.revenueDate||'')}</td>
-      <td class="fw-500">${c.frontResult==='transitioned'
+      <td class="fw-500">${(c.frontResult==='transitioned'||((c.frontPrice||0)>0&&(c.longtermPrice||0)>0))
         ? `<div>${c.frontPrice?fmtY(c.frontPrice):'—'} <span style="font-size:10px;color:#7c3aed;font-weight:400">F</span></div><div>${c.longtermPrice?fmtY(c.longtermPrice):'—'} <span style="font-size:10px;color:#2563eb;font-weight:400">長</span></div>`
         : (paid>0?fmtY(paid):'—')}</td>
       <td><span class="badge ${statusColor}">${c.status||'契約中'}</span></td>
@@ -2641,7 +2641,7 @@ function toggleApptContractDates(){
 function toggleSvcDetail(){
   const lt=document.getElementById('svc-longterm')?.checked;
   const biz=document.getElementById('svc-biz')?.checked;
-  const front=document.getElementById('svc-frontcoaching')?.checked;
+  const front=document.getElementById('svc-front')?.checked;
   const ltw=document.getElementById('longterm-months-wrap');
   const bw=document.getElementById('biz-months-wrap');
   const mf=document.getElementById('months-fields');
