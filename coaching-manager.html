@@ -3872,7 +3872,7 @@ function renderSessions(){
     tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text3);padding:40px">セッション記録がありません</td></tr>';
     return;
   }
-  tbody.innerHTML = sessions.map(s=>{
+  tbody.innerHTML = [...sessions].sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(s=>{
     const client = db.customers.find(c=>c.id===s.clientId);
     return `<tr>
       <td style="font-weight:600">${esc(client?.name||'不明')}</td>
