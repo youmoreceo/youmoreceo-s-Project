@@ -2845,7 +2845,7 @@ async function saveCustomer(){
       downPayment: obj.downPayment || 0,
       downPaymentDate: obj.downPaymentDate || '',
       installmentSchedule: obj.installmentSchedule || [],
-      memo: obj.notes || '',
+      memo: '',
       payments: existIdx>=0 ? installmentsData[existIdx].payments : []
     };
     if(existIdx>=0) installmentsData[existIdx] = installEntry;
@@ -4345,7 +4345,7 @@ function renderInstallments(){
       <div class="flex items-center" style="margin-bottom:12px">
         <div>
           <div style="font-size:16px;font-weight:700">${esc(c.clientName)}</div>
-          <div style="font-size:12px;color:var(--text3);margin-top:2px">${c.memo?esc(c.memo):''}</div>
+          <div style="font-size:12px;color:var(--text3);margin-top:2px">${c.memo&&c.memo.length<100?esc(c.memo):''}</div>
         </div>
         <div class="ml-auto flex gap-2">
           <button class="btn btn-sm" onclick="openPaymentModal(${ci})">入金記録</button>
