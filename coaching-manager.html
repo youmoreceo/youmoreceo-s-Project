@@ -2323,7 +2323,7 @@ function openModal(type, data){
         </div>
       </div>
 
-      <div id="front-result-wrap" style="display:${svcs.includes('フロントコーチング')?'block':'none'};margin-bottom:12px">
+      <div id="front-result-wrap" style="display:${(svcs.includes('フロントコーチング')||c.frontResult)?'block':'none'};margin-bottom:12px">
         <div style="background:rgba(124,58,237,0.07);border-radius:8px;padding:12px 14px;border-left:3px solid #7c3aed">
           <div class="form-group" style="margin-bottom:8px"><label style="color:#7c3aed;font-weight:600">📋 フロントコーチングの結果</label>
             <select id="f-front-result" onchange="onFrontResultChange()">
@@ -2377,7 +2377,7 @@ function openModal(type, data){
         </div>
       </div>
 
-      <div id="front-no-result-fields" style="display:${svcs.includes('フロントコーチング')&&!c.frontResult?'block':(!svcs.includes('フロントコーチング'))?'block':'none'}">
+      <div id="front-no-result-fields" style="display:${c.frontResult==='transitioned'?'none':(svcs.includes('フロントコーチング')&&!c.frontResult?'block':(!svcs.includes('フロントコーチング'))?'block':'none')}">
       <div class="form-group"><label>${svcs.includes('フロントコーチング')?'フロントコーチング 金額（円）':'契約金額（円）'}</label><input id="f-price" type="number" value="${c.price||''}" placeholder="300000"></div>
 
       <div class="form-row">
@@ -2641,12 +2641,23 @@ function toggleApptContractDates(){
 function toggleSvcDetail(){
   const lt=document.getElementById('svc-longterm')?.checked;
   const biz=document.getElementById('svc-biz')?.checked;
+  const front=document.getElementById('svc-frontcoaching')?.checked;
   const ltw=document.getElementById('longterm-months-wrap');
   const bw=document.getElementById('biz-months-wrap');
   const mf=document.getElementById('months-fields');
+  const frw=document.getElementById('front-result-wrap');
   if(ltw)ltw.style.display=lt?'block':'none';
   if(bw)bw.style.display=biz?'block':'none';
   if(mf)mf.style.display=(lt||biz)?'block':'none';
+  if(frw)frw.style.display=front?'block':'none';
+  if(!front){
+    const noResult=document.getElementById('front-no-result-fields');
+    if(noResult)noResult.style.display='block';
+    const detail=document.getElementById('front-transition-detail');
+    if(detail)detail.style.display='none';
+    const sel=document.getElementById('f-front-result');
+    if(sel)sel.value='';
+  }
 }
 
 function onFrontResultChange(){
