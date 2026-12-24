@@ -2646,17 +2646,16 @@ function toggleSvcDetail(){
   const bw=document.getElementById('biz-months-wrap');
   const mf=document.getElementById('months-fields');
   const frw=document.getElementById('front-result-wrap');
+  const existingFrontResult = document.getElementById('f-front-result')?.value || '';
   if(ltw)ltw.style.display=lt?'block':'none';
   if(bw)bw.style.display=biz?'block':'none';
   if(mf)mf.style.display=(lt||biz)?'block':'none';
-  if(frw)frw.style.display=front?'block':'none';
-  if(!front){
+  if(frw)frw.style.display=(front||existingFrontResult)?'block':'none';
+  if(!front&&!existingFrontResult){
     const noResult=document.getElementById('front-no-result-fields');
     if(noResult)noResult.style.display='block';
     const detail=document.getElementById('front-transition-detail');
     if(detail)detail.style.display='none';
-    const sel=document.getElementById('f-front-result');
-    if(sel)sel.value='';
   }
 }
 
