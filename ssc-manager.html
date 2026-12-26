@@ -917,7 +917,7 @@ function filteredStudents(){
     (!f.industry || c.industry===f.industry) &&
     (!f.gender || c.gender===f.gender) &&
     (!f.incomplete || incomplete(c).length) &&
-    (!q || [c.name,c.kana,c.company,c.referrer,c.note,c.industry,c.jobTitle,c.email,cohortName(c.cohort),...(c.clubs||[]).map(clubName)].join(' ').toLowerCase().includes(q))
+    (!q || [c.name,c.kana,c.company,c.referrer,c.note,c.industry,c.jobTitle,c.email,c.payEmail,cohortName(c.cohort),...(c.clubs||[]).map(clubName)].join(' ').toLowerCase().includes(q))
   );
   const key={no:c=>c.studentNo||'~',name:c=>c.kana||c.name||'',campus:c=>c.campus||'',cohort:c=>cohortName(c.cohort),status:c=>STATUSES.indexOf(c.status),start:c=>c.startDate||'',months:c=>activeMonths(c),industry:c=>c.industry||'',gender:c=>c.gender||'',referrer:c=>c.referrer||'',fee:c=>monthlyFee(c),total:c=>billedTotal(c),paid:c=>paidOf(c.id)}[S.sort.k]||(c=>0);
   rows.sort((a,b)=>{ const x=key(a),y=key(b); return (x>y?1:x<y?-1:0)*S.sort.dir; });
@@ -987,8 +987,8 @@ async function toggleCheck(id,k){
 }
 function exportCSV(){
   const rows=filteredStudents();
-  const head=['氏名','ふりがな','性別','年齢','会社','役職','業種','営業歴','所属校','期生','状態','契約開始','契約終了','継続月数','基本プラン','基本月額','オプション','オプション月額','月額合計','入学金','支払方法','累計売上','入金済','部活動','紹介者','流入経路','契約書','カード登録','LINE','メール','備考'];
-  const body=rows.map(c=>[c.name,c.kana,c.gender,c.age,c.company,c.jobTitle,c.industry,c.experience,c.campus,cohortName(c.cohort),c.status,c.startDate,c.endDate,activeMonths(c),c.plan?.baseName,c.plan?.base,c.plan?.advisor?optLabel(c.plan):'',c.plan?.advisor?c.plan.advisorFee:0,monthlyFee(c),c.plan?.entryFee,c.payMethod,billedTotal(c),paidOf(c.id),(c.clubs||[]).map(clubName).join('／'),c.referrer,c.source,...CHECKS.map(([k])=>c.checks?.[k]?'済':''),c.email,c.note]);
+  const head=['氏名','ふりがな','性別','年齢','会社','役職','業種','営業歴','所属校','期生','状態','契約開始','契約終了','継続月数','基本プラン','基本月額','オプション','オプション月額','月額合計','入学金','支払方法','累計売上','入金済','部活動','紹介者','流入経路','契約書','カード登録','LINE','メール','決済用アドレス','備考'];
+  const body=rows.map(c=>[c.name,c.kana,c.gender,c.age,c.company,c.jobTitle,c.industry,c.experience,c.campus,cohortName(c.cohort),c.status,c.startDate,c.endDate,activeMonths(c),c.plan?.baseName,c.plan?.base,c.plan?.advisor?optLabel(c.plan):'',c.plan?.advisor?c.plan.advisorFee:0,monthlyFee(c),c.plan?.entryFee,c.payMethod,billedTotal(c),paidOf(c.id),(c.clubs||[]).map(clubName).join('／'),c.referrer,c.source,...CHECKS.map(([k])=>c.checks?.[k]?'済':''),c.email,c.payEmail,c.note]);
   const csv=[head,...body].map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\r\n');
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv'})); a.download=`SSC生徒一覧_${todayStr()}.csv`; a.click();
 }
@@ -2740,7 +2740,8 @@ function drawForm(){
         <div class="fl"><label>役職</label>${txt('f-jobTitle',c.jobTitle,'例：営業課長')}</div>
         <div class="fl"><label>年齢</label>${txt('f-age',c.age,'例：30代前半')}</div>
         <div class="fl"><label>営業歴</label>${txt('f-experience',c.experience,'例：3年')}</div>
-        <div class="fl w2"><label>メール</label>${txt('f-email',c.email,'','email')}</div>
+        <div class="fl w2"><label>メール（連絡用）</label>${txt('f-email',c.email,'','email')}</div>
+        ${!isLead?`<div class="fl w2"><label>決済用アドレス</label>${txt('f-payEmail',c.payEmail,'UnivaPayに登録したアドレスが上と違うときだけ','email')}</div>`:''}
       </div></div>
       ${!isLead?`<div class="sec"><div class="sec-t">所属</div><div class="fg">
         <div class="fl"><label>所属校</label>${sel('f-campus',CAMPUSES,c.campus,'未設定')}</div>
@@ -2909,7 +2910,7 @@ function onStatus(){
 function readForm(){
   const v=id=>{const e=document.getElementById(id); return e?e.value.trim():undefined;};
   const set=(k,val)=>{ if(val!==undefined) D[k]=val; };
-  ['name','kana','gender','company','industry','jobTitle','age','experience','email','referrer','source','apoBy','note','stage','orientDate','orientTime','interviewDate','campus','cohort','status','startDate','endDate','payMethod'].forEach(k=>set(k,v('f-'+k)));
+  ['name','kana','gender','company','industry','jobTitle','age','experience','email','payEmail','referrer','source','apoBy','note','stage','orientDate','orientTime','interviewDate','campus','cohort','status','startDate','endDate','payMethod'].forEach(k=>set(k,v('f-'+k)));
   if(document.getElementById('f-plan-base')){ const b=readPlan('base'),o=readPlan('option'),e=readPlan('entry');
     D.plan={baseId:b.id,baseName:b.name,base:b.amount,advisor:o.on,optId:o.id,optName:o.name,advisorFee:o.amount,entryId:e.id,entryName:e.name,entryFee:e.amount}; }
   const ns=document.getElementById('f-noSales'); if(ns) D.noSales=ns.checked;
