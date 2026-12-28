@@ -258,6 +258,19 @@ tr.undecided td:first-child{box-shadow:inset 3px 0 0 var(--amber)}
 .goal-tbl input.s{width:64px}
 .kpi-tbl input{width:72px;text-align:right;border:1px solid var(--rule);background:var(--surface);border-radius:7px;padding:4px 8px;font-family:var(--num)}
 .goal-tbl input.note{width:100%;min-width:200px;text-align:left;font-family:var(--sans)}
+.cg-tbl{table-layout:fixed;min-width:860px}
+.cg-tbl th,.cg-tbl td{text-align:center;padding:8px 4px}
+.cg-tbl th:first-child,.cg-tbl td:first-child{width:74px;text-align:left;padding-left:12px;font-weight:700;color:var(--heading)}
+.cg-tbl input{width:48px;text-align:center;border:1px solid var(--rule);background:var(--surface);border-radius:7px;padding:5px 2px;font-family:var(--num);font-size:15px}
+.cg-tbl input::placeholder{color:var(--faint)}
+.cg-tbl td small{display:block;font-size:10px;color:var(--muted);margin-top:3px}
+.cg-tbl .cur{background:var(--blue-soft)}
+.fc-btn{display:block;width:100%;min-height:44px;padding:6px 8px;border:1px solid var(--rule);border-radius:8px;background:var(--blue-soft);color:var(--heading);font:inherit;font-size:12px;font-weight:700;line-height:1.4;cursor:pointer;white-space:normal;overflow-wrap:anywhere}
+.fc-btn.empty{background:transparent;border-style:dashed;color:var(--muted);font-weight:400}
+.fc-btn:hover{border-color:var(--blue)}
+.fc-btn small{font-weight:400}
+.fc-item{border:1px solid var(--rule);border-radius:10px;padding:12px;margin-top:14px}
+.fc-item textarea{min-height:90px}
 .goal-tbl input::placeholder{color:var(--faint)}
 .goal-tbl td.calc{font-weight:700;color:var(--heading);background:var(--surface2)}
 .goal-tbl tr.cur td{background:var(--blue-soft)}
@@ -569,7 +582,7 @@ const Store = DEMO ? {
   async saveSetting(key){ const {error}=await sb.from('ssc_settings').upsert({key,data:S[key],updated_at:new Date().toISOString()}); if(error) throw error; },
 };
 // 保存済みの設定に、後から決まった変更を一度だけ反映する
-// 目標は全体で1つ（2026-12-07 本人の決定。実数だけ校ごとに分けて出す）
+// 入学目標だけ校ごと（goals[月].enrollBy・2026-12-27 本人の指示）。ほかの目標は全体で1つ
 // 一時期の「校ごとの目標」（goals[月].byCampus[校]）が残っていれば、全体の目標にまとめ直す
 function migrateGoals(){ return mergeCampusGoals(S.goals); }
 // #region goals-migrate-core（SSC/tests/ssc_goals_migrate.test.js がこの範囲をそのまま読み込んでテストする）
@@ -844,7 +857,7 @@ function render(){
   const main=document.getElementById('main');
   const demo = DEMO ? '<div class="demo-bar">デモモード：サンプルデータで動いています。データはこのブラウザだけに保存されます（URL末尾の ?demo を外すと本番）。</div>' : '';
   main.innerHTML = demo + ({dash:viewDash,students:viewStudents,leads:viewLeads,attend:viewAttend,pay:viewPay,goals:viewGoals,marketing:viewMarketing,profit:viewProfit,referral:viewReferral,skills:viewSkills,mygoal:viewMyGoal,survey:viewSurvey,venues:viewVenues,settings:viewSettings}[S.view])();
-  if(S.view==='goals') updGoalCells();
+  if(S.view==='goals') { updGoalCells(); updCampCells(); }
   if(S.view==='students'){ const q=document.getElementById('q'); if(q && S._focusQ){ q.focus(); q.setSelectionRange(q.value.length,q.value.length); S._focusQ=false; } }
 }
 
@@ -1321,6 +1334,80 @@ function kpiCard(fy){
       </tbody></table></div></details>`}
     <p class="hint" style="margin-top:10px">実績はアポイントタブと生徒の登録から自動で数えます。アポはアポイントタブのアポイント日のうち今日までに済んだ数、契約は契約開始日が今日までの数です。紹介者がいる人、または流入経路が「紹介」の人を紹介、それ以外を自己集客にしています。校は生徒の所属校、アポイントの人は「校」か体験の回の校です（手で足した数は「校が未定」に入ります）。契約率＝その期間の契約実績÷アポ実績です。前の月にアポした人の契約も入るので、100%を超えることがあります。</p></div>`;
 }
+// ---- 校ごとの入学目標と、2ヶ月ごとの重点目標（1〜12月で見る） ----
+// goals[月].enrollBy = {東京校,大阪校}。合計は goals[月].enroll に入れておき、売上・アポの自動計算はその合計を使う
+// goals[奇数月].focus = [{t:大テーマ, n:備考}]（その月と翌月の2ヶ月分・3つまで）
+const FOCUS_MAX=3, hasNum=v=>v!==''&&v!=null;
+const campGoal=(m,cp)=>S.goals[m]?.enrollBy?.[cp];
+const campSet=m=>CAMPUSES.some(cp=>hasNum(campGoal(m,cp)));
+const yearMs=y=>Array.from({length:12},(_,i)=>`${y}-${String(i+1).padStart(2,'0')}`);
+// 12月は来年の目標を立てる時期なので、来年を最初に出す
+const goalYear=()=>S.goalCY ?? (S.goalCY=Number(curYM().slice(0,4))+(curYM().slice(5)==='12'?1:0));
+const focusOf=m=>Array.isArray(S.goals[m]?.focus)?S.goals[m].focus:[];
+const focusLabel=m=>`${Number(m.slice(5))}・${Number(m.slice(5))+1}月`;
+function focusBtn(m){
+  const f=focusOf(m);
+  return `<button type="button" class="fc-btn ${f.length?'':'empty'}" onclick="openFocus('${m}')">${f.length?`${esc(f[0].t||'（テーマ未入力）')}${f.length>1?` <small>ほか${f.length-1}つ</small>`:''}`:'＋ 重点目標'}</button>`;
+}
+function campGoalCard(){
+  const y=goalYear(), ms=yearMs(y), cm=curYM(), cur=m=>m===cm?'class="cur"':'';
+  return `<div class="card" style="margin-bottom:14px" id="cg-card"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><h3 style="margin:0">${y}年の入学目標 <small>東京校・大阪校</small></h3><span style="flex:1"></span>
+    <button class="btn sm" aria-label="前の年" onclick="S.goalCY=${y-1};render()">‹</button><button class="btn sm" aria-label="次の年" onclick="S.goalCY=${y+1};render()">›</button></div>
+    <div class="tbl-wrap" style="border:0"><table class="cg-tbl"><thead><tr><th></th>${ms.map(m=>`<th ${cur(m)}>${Number(m.slice(5))}月</th>`).join('')}<th>年間</th></tr></thead><tbody>
+      ${CAMPUSES.map((cp,i)=>`<tr><td>${cp}</td>${ms.map(m=>`<td ${cur(m)}><input type="number" min="0" aria-label="${cp} ${Number(m.slice(5))}月の入学目標" value="${esc(campGoal(m,cp)??'')}" placeholder="—" oninput="setCampGoal('${m}','${cp}',this.value)">${m<=cm?`<small>実績 ${goalActual(m,cp).joined}</small>`:''}</td>`).join('')}<td><b class="num" id="cg-y-${i}"></b></td></tr>`).join('')}
+      <tr><td>合計</td>${ms.map(m=>`<td ${cur(m)}><b class="num" id="cg-t-${m}"></b></td>`).join('')}<td><b class="num" id="cg-y-all"></b></td></tr>
+      <tr><td>重点目標</td>${ms.filter((_,i)=>i%2===0).map(m=>`<td colspan="2">${focusBtn(m)}</td>`).join('')}<td></td></tr>
+    </tbody></table></div>
+    <p class="hint" style="margin-top:8px">重点目標は2ヶ月ごとに3つまで。押すと大テーマと備考が開きます。</p></div>`;
+}
+function updCampCells(){
+  const ms=yearMs(goalYear()), set=(id,h)=>{ const el=document.getElementById(id); if(el) el.textContent=h; }, n=v=>Number(v)||0;
+  ms.forEach(m=>set('cg-t-'+m,hasNum(S.goals[m]?.enroll)?S.goals[m].enroll+'人':'—'));
+  CAMPUSES.forEach((cp,i)=>set('cg-y-'+i,ms.reduce((a,m)=>a+n(campGoal(m,cp)),0)+'人'));
+  set('cg-y-all',ms.reduce((a,m)=>a+n(S.goals[m]?.enroll),0)+'人');
+}
+function setCampGoal(m,cp,v){
+  const by={...(S.goals[m]?.enrollBy||{})};
+  if(v==='') delete by[cp]; else by[cp]=Math.max(0,Number(v)||0);
+  const g={...(S.goals[m]||{})}, vals=Object.values(by);
+  if(vals.length){ g.enrollBy=by; g.enroll=vals.reduce((a,x)=>a+x,0); } else { delete g.enrollBy; delete g.enroll; }
+  S.goals[m]=g;
+  const el=document.getElementById('g-enroll-'+m); if(el) el.innerHTML=enrollCell(m);
+  updCampCells(); updGoalCells(); saveGoalsSoon();
+}
+// 売上・入学の表の入学目標。校ごとに入れた月は合計と内訳を出し、入れていない月は今までどおり合計を直接入れる
+function enrollCell(m){
+  if(!campSet(m)) return `<input class="s" type="number" min="0" data-m="${m}" data-k="enroll" value="${esc(S.goals[m]?.enroll??'')}" placeholder="—" oninput="setGoal('${m}','enroll',this.value)">`;
+  return `<b class="num">${S.goals[m].enroll}名</b><small style="display:block;font-size:10px;color:var(--muted)">${CAMPUSES.map(cp=>`${cp.replace('校','')} ${campGoal(m,cp)??0}`).join('・')}</small>`;
+}
+let focusD=null;
+function openFocus(m){
+  const f=focusOf(m).map(x=>({t:x.t||'',n:x.n||''}));
+  focusD={m,items:f.length?f:[{t:'',n:''}]};
+  document.getElementById('modal-root').innerHTML=`<div class="modal-bg" onmousedown="if(event.target===this)this._d=1" onclick="if(event.target===this&&this._d)closeModal()"><div class="modal" style="max-width:560px">
+    <div class="modal-h"><h3>${m.slice(0,4)}年 ${focusLabel(m)}の重点目標</h3><button class="icon-btn" aria-label="閉じる" onclick="closeModal()">✕</button></div>
+    <div class="modal-b" id="fc-list"></div>
+    <div class="modal-f"><div class="r"><button class="btn" onclick="closeModal()">キャンセル</button><button class="btn primary" onclick="saveFocus()">保存する</button></div></div>
+  </div></div>`;
+  drawFocus();
+}
+function drawFocus(){
+  const L=focusD.items;
+  document.getElementById('fc-list').innerHTML=L.map((x,i)=>`<div class="fc-item"><div style="display:flex;align-items:center;justify-content:space-between"><b>重点目標 ${i+1}</b>${L.length>1||x.t||x.n?`<button class="btn ghost sm" onclick="delFocus(${i})">消す</button>`:''}</div>
+      <div class="fl" style="margin-top:8px"><label>大テーマ</label><input class="inp" id="fc-t-${i}" value="${esc(x.t)}" oninput="focusD.items[${i}].t=this.value"></div>
+      <div class="fl" style="margin-top:8px"><label>備考</label><textarea class="inp" id="fc-n-${i}" oninput="focusD.items[${i}].n=this.value">${esc(x.n)}</textarea></div></div>`).join('')
+    +(L.length<FOCUS_MAX?`<button class="btn" style="margin-top:14px;width:100%;justify-content:center" onclick="addFocus()">＋ 重点目標を追加（あと${FOCUS_MAX-L.length}つ）</button>`:'');
+}
+function addFocus(){ if(focusD.items.length>=FOCUS_MAX) return; focusD.items.push({t:'',n:''}); drawFocus(); document.getElementById('fc-t-'+(focusD.items.length-1)).focus(); }
+function delFocus(i){ focusD.items.splice(i,1); if(!focusD.items.length) focusD.items.push({t:'',n:''}); drawFocus(); }
+async function saveFocus(){
+  const {m}=focusD, items=focusD.items.map(x=>({t:x.t.trim(),n:x.n.trim()})).filter(x=>x.t||x.n), before=S.goals[m], g={...(before||{})};
+  if(items.length) g.focus=items; else delete g.focus;
+  S.goals[m]=g;
+  // 保存できなかったときは元に戻し、書いた内容が消えないように画面は開いたままにする
+  try{ await Store.saveSetting('goals'); }catch(e){ if(before) S.goals[m]=before; else delete S.goals[m]; return toast('保存に失敗しました：'+e.message,true); }
+  toast('重点目標を保存しました'); closeModal(); render();
+}
 let kpiTimer;
 function setKpi(m,group,key,f,v){
   const g=S.goals[m]={...(S.goals[m]||{})}, o=g[group]={...(g[group]||{})}, x=o[key]={...(o[key]||{})};
@@ -1342,9 +1429,10 @@ function viewGoals(){
   // 実数は合計の下に校ごとの内訳を小さく出す（例：東京 6・大阪 1）
   const act=(m,f,unit,extra='')=>{ if(!past(m)) return d; const all=goalActual(m,null); return `${unit==='円'?yen(all[f]):all[f]+unit}${extra?extra(all):''}<small>${cpSplit(c=>goalActual(m,c)[f],unit==='円'?yen:v=>v)}</small>`; };
   return `
-  <div class="head"><div><h2>目標</h2><p>単価と入学目標から売上目標、入学目標と契約率からアポイント目標を自動計算します。単価・契約率は入力した月以降に引き継がれます（変わる月だけ上書き）。目標は全体で1つ、灰色の実数は東京校・大阪校の内訳も出します。</p></div>
+  <div class="head"><div><h2>目標</h2><p>単価と入学目標から売上目標、入学目標と契約率からアポイント目標を自動計算します。単価・契約率は入力した月以降に引き継がれます（変わる月だけ上書き）。入学目標は東京校・大阪校ごとに入れます。灰色の実数にも校ごとの内訳が出ます。</p></div>
     <div class="head-actions"><button class="btn" onclick="S.goalFY--;render()">‹</button><button class="btn" style="justify-content:center" onclick="S.goalFY=fyOf(curYM());render()">${fyLabel(fy)}</button><button class="btn" onclick="S.goalFY++;render()">›</button></div></div>
   <div class="grid kpis" id="goal-kpis">${goalKpis(fy)}</div>
+  ${campGoalCard()}
   ${kpiCard(fy)}
   <h3 style="margin:18px 0 8px;font-size:15px;color:var(--heading)">売上・入学の目標 <small style="font-weight:400;color:var(--muted)">灰色の列は実際の数字（今月まで）と校ごとの内訳</small></h3>
   <div class="tbl-wrap"><table class="goal-tbl">
@@ -1352,7 +1440,7 @@ function viewGoals(){
     <tbody>${ms.map(m=>`<tr class="${m===cm?'cur':''}">
       <td><b>${mShort(m)}</b>${m===cm?' <span class="badge b-blue">今月</span>':''}</td>
       <td class="r">${inp(m,'price')}</td>
-      <td class="r">${inp(m,'enroll','s')}</td>
+      <td class="r" id="g-enroll-${m}">${enrollCell(m)}</td>
       <td class="r num act">${act(m,'joined','名',a=>a.joinedPlan?`<small>予定${a.joinedPlan}</small>`:'')}</td>
       <td class="r num calc" id="g-sales-${m}"></td>
       <td class="r num calc" id="g-people-${m}"></td>
@@ -1394,7 +1482,9 @@ function updGoalCells(){
 function setGoal(m,k,v){
   const g={...(S.goals[m]||{})};
   if(v==='') delete g[k]; else g[k]=k==='note'?v:Number(v);
-  S.goals[m]=g; updGoalCells();
+  S.goals[m]=g; updGoalCells(); updCampCells(); saveGoalsSoon();
+}
+function saveGoalsSoon(){
   clearTimeout(goalTimer);
   goalTimer=setTimeout(async()=>{ try{ await Store.saveSetting('goals'); toast('目標を保存しました'); }catch(e){ toast('保存に失敗しました：'+e.message,true); } },800);
 }
