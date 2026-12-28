@@ -260,7 +260,7 @@ tr.undecided td:first-child{box-shadow:inset 3px 0 0 var(--amber)}
 .goal-tbl input.note{width:100%;min-width:200px;text-align:left;font-family:var(--sans)}
 .cg-tbl{table-layout:fixed;min-width:860px}
 .cg-tbl th,.cg-tbl td{text-align:center;padding:8px 4px}
-.cg-tbl th:first-child,.cg-tbl td:first-child{width:74px;text-align:left;padding-left:12px;font-weight:700;color:var(--heading)}
+.cg-tbl th:first-child,.cg-tbl td:first-child{width:84px;text-align:left;padding-left:12px;font-weight:700;color:var(--heading)}
 .cg-tbl input{width:48px;text-align:center;border:1px solid var(--rule);background:var(--surface);border-radius:7px;padding:5px 2px;font-family:var(--num);font-size:15px}
 .cg-tbl input::placeholder{color:var(--faint)}
 .cg-tbl td small{display:block;font-size:10px;color:var(--muted);margin-top:3px}
@@ -1010,7 +1010,7 @@ function exportCSV(){
 function viewLeads(){
   const ls=leads(), q=S.lf.q.trim().toLowerCase();
   if(S.lf.stage!=='active'&&S.lf.stage!=='all'&&!LEAD_STAGES.includes(S.lf.stage)) S.lf.stage='active';
-  let rows=ls.filter(c=>(S.lf.stage==='active'?stageOf(c)!=='見送り':S.lf.stage==='all'?true:stageOf(c)===S.lf.stage) && (!q||[c.name,c.kana,c.company,c.referrer,c.note,c.apoBy].join(' ').toLowerCase().includes(q)));
+  let rows=ls.filter(c=>(S.lf.stage==='active'?stageOf(c)!=='見送り':S.lf.stage==='all'?true:stageOf(c)===S.lf.stage) && (!q||[c.name,c.kana,c.company,c.referrer,c.note].join(' ').toLowerCase().includes(q)));
   // アポイント日が未定の人（見送り以外）を一番上に。あとはアポイント日の新しい順
   const noApo=c=>!c.orientDate && stageOf(c)!=='見送り';
   const trialCell=c=>{ const x=sessionOf(c.trialSession); return x?`${esc(x.campus.replace('校',''))} ${mdw(x.date)}`:c.interviewDate?fmtDate(c.interviewDate):'<span style="color:var(--faint)">—</span>'; };
@@ -1024,31 +1024,30 @@ function viewLeads(){
   const f=[all.length,reach(1),reach(3)];
   const fl=['見込み登録','アポイント','入学（契約）'];
   const m=curYM(), g=goalOf(m);
-  const who=c=>(c.apoBy?esc(c.apoBy.split(' ')[0]):'<span class="badge b-pause">未設定</span>')+(campusKey(c)?`<small>${esc(campusKey(c))}</small>`:'');
   return `
   <div class="head"><div><h2>アポイント</h2><p>アポイントから入学までを管理します。契約が決まったら「入学登録」で生徒一覧へ移ります。</p></div>
     <div class="head-actions"><button class="btn primary" onclick="openCustomer(null,'lead')">＋ アポイントを登録</button></div></div>
-  <div class="card" style="margin-bottom:14px"><h3>今期のファネル <small>${fyLabel(fy)}・担当別の数字は <a href="#" onclick="go('goals');return false">目標の営業KPI</a></small></h3>
+  <div class="card" style="margin-bottom:14px"><h3>今期のファネル <small>${fyLabel(fy)}・経路別の数字は <a href="#" onclick="go('goals');return false">目標の営業KPI</a></small></h3>
     <div class="funnel" style="margin:0">${f.map((v,i)=>`<div class="fstep ${i===2?'goal':''}"><div class="l">${fl[i]}</div><div class="v">${v}</div><div class="r">${i?`前段から ${pct(v,f[i-1])??'—'}%`:`今月のアポ ${apoCount(m)}件${g.appo?' / 目標'+g.appo:''}`}</div></div>`).join('')}</div>
   </div>
   <div class="toolbar">
     <div class="seg">${[['active','進行中'],...LEAD_STAGES.map(s=>[s,s]),['all','すべて']].map(([v,l])=>`<button class="${S.lf.stage===v?'on':''}" onclick="S.lf.stage='${v}';render()">${l}<span class="n">${v==='active'?ls.filter(c=>stageOf(c)!=='見送り').length:v==='all'?ls.length:ls.filter(c=>stageOf(c)===v).length}</span></button>`).join('')}</div>
-    <input class="inp search" placeholder="名前・紹介者・担当で検索" value="${esc(S.lf.q)}" onchange="S.lf.q=this.value;render()">
+    <input class="inp search" placeholder="名前・紹介者で検索" value="${esc(S.lf.q)}" onchange="S.lf.q=this.value;render()">
   </div>
   ${undecided?`<div class="warn" style="margin:0 0 10px">⚠ アポイント日が未定の人が ${undecided}名 います（一覧の一番上・黄色の行）。決まったら入力してください。</div>`:''}
   <div class="tbl-wrap resp"><table>
-    <thead><tr><th>アポイント日</th><th>氏名</th><th>担当・校</th><th>ステージ</th><th>紹介者</th><th>経路</th><th>体験日</th><th>メモ</th><th></th></tr></thead>
+    <thead><tr><th>アポイント日</th><th>氏名</th><th>校</th><th>ステージ</th><th>紹介者</th><th>経路</th><th>体験日</th><th>メモ</th><th></th></tr></thead>
     <tbody>${rows.length?rows.map(c=>`<tr class="row ${noApo(c)?'undecided':''}" onclick="openCustomer('${c.id}')">
       <td class="num">${c.orientDate?fmtDate(c.orientDate):'<span style="color:var(--faint)">—</span>'}${c.orientTime?`<small>${esc(c.orientTime)}</small>`:''}</td>
       <td><span class="nm">${esc(c.name)}</span><small>${esc(c.company||'')}</small></td>
-      <td>${who(c)}</td>
+      <td>${esc(campusKey(c))||'—'}</td>
       <td onclick="event.stopPropagation()"><select class="inline-sel" onchange="setStage('${c.id}',this.value,this)">${STAGES.map(s=>`<option ${s===stageOf(c)?'selected':''}>${s}</option>`).join('')}</select></td>
       <td>${esc(c.referrer)||'—'}</td><td>${kpiChan(c)}${c.source&&c.source!=='紹介'?`<small>${esc(c.source)}</small>`:''}</td>
       <td class="num">${trialCell(c)}</td>
       <td class="wrap" style="max-width:220px;color:var(--muted)">${esc((c.note||'').slice(0,40))}</td>
       <td onclick="event.stopPropagation()">${stageOf(c)!=='見送り'?`<button class="btn sm accent" onclick="enroll('${c.id}')">入学登録</button>`:''}</td>
     </tr>`).join(''):'<tr><td colspan="9"><div class="empty">該当なし</div></td></tr>'}</tbody></table></div>
-  <div class="cards">${rows.map(c=>`<div class="mcard ${noApo(c)?'undecided':''}" onclick="openCustomer('${c.id}')"><div class="top"><b>${esc(c.name)}</b><span class="badge ${STAGE_BADGE[stageOf(c)]}">${esc(stageOf(c))}</span></div><div class="meta">${c.orientDate?'アポイント '+fmtDate(c.orientDate):'アポイント日 未定'} ${esc(c.orientTime||'')} ・ 担当 ${who(c)} ・ ${kpiChan(c)}${c.referrer?'（'+esc(c.referrer)+'）':''}</div>${c.stage!=='見送り'?`<div class="foot"><span></span><button class="btn sm accent" onclick="event.stopPropagation();enroll('${c.id}')">入学登録</button></div>`:''}</div>`).join('')||'<div class="empty">該当なし</div>'}</div>
+  <div class="cards">${rows.map(c=>`<div class="mcard ${noApo(c)?'undecided':''}" onclick="openCustomer('${c.id}')"><div class="top"><b>${esc(c.name)}</b><span class="badge ${STAGE_BADGE[stageOf(c)]}">${esc(stageOf(c))}</span></div><div class="meta">${c.orientDate?'アポイント '+fmtDate(c.orientDate):'アポイント日 未定'} ${esc(c.orientTime||'')}${campusKey(c)?' ・ '+esc(campusKey(c)):''} ・ ${kpiChan(c)}${c.referrer?'（'+esc(c.referrer)+'）':''}</div>${c.stage!=='見送り'?`<div class="foot"><span></span><button class="btn sm accent" onclick="event.stopPropagation();enroll('${c.id}')">入学登録</button></div>`:''}</div>`).join('')||'<div class="empty">該当なし</div>'}</div>
   ${trialBoard()}`;
 }
 function trialBoard(){
@@ -1209,34 +1208,42 @@ async function savePaymentForm(cid){
 
 // ===================== 目標 =====================
 // #region sales-kpi-core（SSC/tests/ssc_sales_kpi.test.js がこの範囲をそのまま読み込んでテストする）
-// 営業KPI：アポイント → 契約。担当（真・雄太）別と、集客経路（紹介・自己集客）別に数える
-const KPI_PEOPLE=['岡部 真','石田 雄太'], KPI_CHANS=['紹介','自己集客'];
-const kpiChan = c => (c.source==='紹介'||String(c.referrer||'').trim()) ? '紹介' : '自己集客';
-const kpiWho = c => KPI_PEOPLE.includes(c.apoBy) ? c.apoBy : '未設定';
+// 営業KPI：アポイント → 契約。集客経路（紹介・自己集客）別に数える（担当別は2026-12-28に廃止。本人の指示）
+// KPI_OLD は担当別だった頃の保存先。目標と手入力分の数字はそのまま合計に入れる
+const KPI_ALL='全体', KPI_OLD=['岡部 真','石田 雄太'], KPI_CHANS=['紹介','自己集客'];
+// noReferrer＝紹介FEE管理で「紹介なし」にした人
+const kpiChan = c => (String(c.referrer||'').trim()||(c.source==='紹介'&&!c.noReferrer)) ? '紹介' : '自己集客';
 // アポイント日（アポイントタブで入れた日程）。空の人はアポに数えない
 const kpiApoDate = c => c.orientDate || '';
 // months の実績。アポイント・契約とも今日までに済んだものだけ（この先の予定は数えない）。旧ラボからの移行（売上に含めない人）は数えない
-// 手入力分（goals[月].adj['担当|経路']）は担当別・経路別の両方に足す
-const kpiAdjOk = key => { const [p,k]=key.split('|'); return KPI_PEOPLE.includes(p) && KPI_CHANS.includes(k); };
+// 手入力分（goals[月].adj['全体|経路']）は経路別と合計に足す
+const kpiAdjOk = key => { const [p,k]=key.split('|'); return (p===KPI_ALL||KPI_OLD.includes(p)) && KPI_CHANS.includes(k); };
 // 手で足した数の合計（校が分からないので、校別では「未定」に入れる）
 const kpiAdjTotal = (goals,months,f) => months.reduce((a,m)=>a+Object.entries(goals?.[m]?.adj||{}).filter(([key])=>kpiAdjOk(key)).reduce((b,[,v])=>b+(Number(v?.[f])||0),0),0);
 function kpiActual(customers,months,today,goals){
-  const z=()=>({apo:0,won:0}), by={}, ch={}, total=z();
-  [...KPI_PEOPLE,'未設定'].forEach(p=>by[p]=z()); KPI_CHANS.forEach(k=>ch[k]=z());
-  const add=(p,k,f,n)=>{ by[p][f]+=n; ch[k][f]+=n; total[f]+=n; };
+  const z=()=>({apo:0,won:0}), ch={}, total=z();
+  KPI_CHANS.forEach(k=>ch[k]=z());
+  const add=(k,f,n)=>{ ch[k][f]+=n; total[f]+=n; };
   customers.filter(c=>!c.noSales).forEach(c=>{
     const a=kpiApoDate(c);
-    if(a && a<=today && months.includes(a.slice(0,7))) add(kpiWho(c),kpiChan(c),'apo',1);
-    if(c.kind!=='lead' && c.startDate && c.startDate<=today && months.includes(c.startDate.slice(0,7))) add(kpiWho(c),kpiChan(c),'won',1);
+    if(a && a<=today && months.includes(a.slice(0,7))) add(kpiChan(c),'apo',1);
+    if(c.kind!=='lead' && c.startDate && c.startDate<=today && months.includes(c.startDate.slice(0,7))) add(kpiChan(c),'won',1);
   });
-  months.forEach(m=>Object.entries(goals?.[m]?.adj||{}).forEach(([key,v])=>{ if(!kpiAdjOk(key)) return; const [p,k]=key.split('|'); ['apo','won'].forEach(f=>{ const n=Number(v?.[f])||0; if(n) add(p,k,f,n); }); }));
-  return {by,ch,total};
+  months.forEach(m=>Object.entries(goals?.[m]?.adj||{}).forEach(([key,v])=>{ if(!kpiAdjOk(key)) return; const k=key.split('|')[1]; ['apo','won'].forEach(f=>{ const n=Number(v?.[f])||0; if(n) add(k,f,n); }); }));
+  return {ch,total};
 }
-// 担当ごとの目標（goals[月].kpi[担当] = {apo, won}）の合計
+// 目標（goals[月].kpi['全体'] = {apo, won}）の合計。担当別に入れてあった月は、その合計を使う
 function kpiTarget(months,goals){
-  const t={}; KPI_PEOPLE.forEach(p=>t[p]={apo:0,won:0,set:false});
-  months.forEach(m=>KPI_PEOPLE.forEach(p=>{ const v=goals?.[m]?.kpi?.[p]; if(!v) return; ['apo','won'].forEach(f=>{ if(v[f]!==''&&v[f]!=null){ t[p][f]+=Number(v[f])||0; t[p].set=true; } }); }));
+  const t={apo:0,won:0,set:false};
+  months.forEach(m=>[KPI_ALL,...KPI_OLD].forEach(p=>{ const v=goals?.[m]?.kpi?.[p]; if(!v) return; ['apo','won'].forEach(f=>{ if(v[f]!==''&&v[f]!=null){ t[f]+=Number(v[f])||0; t.set=true; } }); }));
   return t;
+}
+// goals[月] の kpi か adj に、全体の数字を1つ入れる。担当別に残っている同じ数字は消す（二重に数えないため）
+function kpiPut(g,group,suffix,f,v){
+  const o={...(g[group]||{})};
+  [KPI_ALL,...KPI_OLD].forEach(p=>{ const k=p+suffix; if(!o[k]) return; const x={...o[k]}; delete x[f]; if(Object.keys(x).length) o[k]=x; else delete o[k]; });
+  if(v!=='') o[KPI_ALL+suffix]={...(o[KPI_ALL+suffix]||{}),[f]:Math.max(0,Number(v)||0)};
+  return {...g,[group]:o};
 }
 const kpiRate = (won,apo) => apo ? Math.round(won/apo*100) : null;
 // #endregion sales-kpi-core
@@ -1306,18 +1313,14 @@ function kpiCard(fy){
   // 校ごとの実数（目標は全体で1つ。手で足した分は校が分からないので「校が未定」に入れ、校の合計が全体と一致するようにする）
   const AC=Object.fromEntries([...CAMPUSES,''].map(c=>[c,kpiActual(pool.filter(x=>campusKey(x)===c),months,todayStr(),c===''?S.goals:{}).total]));
   const dash='<span style="color:var(--faint)">—</span>', p100=(a,b)=>b?`${Math.round(a/b*100)}%`:dash, rt=(w,a)=>{ const v=kpiRate(w,a); return v==null?dash:v+'%'; };
-  const tIn=(p,f)=>{ const v=S.goals[m]?.kpi?.[p]?.[f]; return isFy?`<b>${T[p].set?T[p][f]:'—'}</b>`:`<input type="number" min="0" value="${esc(v??'')}" placeholder="—" onchange="setKpi('${m}','kpi','${p}','${f}',this.value)">`; };
-  const tot={apo:KPI_PEOPLE.reduce((a,p)=>a+T[p].apo,0),won:KPI_PEOPLE.reduce((a,p)=>a+T[p].won,0)}, anyT=KPI_PEOPLE.some(p=>T[p].set);
-  const pRow=(p,label,tA,tW,act,inp)=>`<tr${inp?'':' style="font-weight:700"'}><td>${label}</td><td class="r">${tA}</td><td class="r num">${act.apo}</td><td class="r num">${p100(act.apo,inp?T[p].apo:tot.apo)}</td><td class="r">${tW}</td><td class="r num">${act.won}</td><td class="r num">${p100(act.won,inp?T[p].won:tot.won)}</td><td class="r num"><b>${rt(act.won,act.apo)}</b></td></tr>`;
-  const un=A.by['未設定'], unsetList=pool.filter(c=>!c.noSales&&kpiWho(c)==='未設定'&&((()=>{ const a=kpiApoDate(c); return a&&a<=todayStr()&&months.includes(a.slice(0,7)); })()||(c.kind!=='lead'&&c.startDate&&months.includes(c.startDate.slice(0,7)))));
-  const adjIn=(p,k,f)=>{ const v=S.goals[m]?.adj?.[p+'|'+k]?.[f]; return `<input type="number" min="0" value="${esc(v??'')}" placeholder="0" onchange="setKpi('${m}','adj','${p}|${k}','${f}',this.value)">`; };
+  const kpiVal=(group,suffix,f)=>{ const vs=[KPI_ALL,...KPI_OLD].map(p=>S.goals[m]?.[group]?.[p+suffix]?.[f]).filter(v=>v!==''&&v!=null); return vs.length?vs.reduce((a,v)=>a+(Number(v)||0),0):''; };
+  const tIn=f=>isFy?`<b>${T.set?T[f]:'—'}</b>`:`<input type="number" min="0" value="${esc(kpiVal('kpi','',f))}" placeholder="—" onchange="setKpi('${m}','kpi','','${f}',this.value)">`;
+  const adjIn=(k,f)=>`<input type="number" min="0" value="${esc(kpiVal('adj','|'+k,f))}" placeholder="0" onchange="setKpi('${m}','adj','|${k}','${f}',this.value)">`;
   const adjN=months.reduce((a,x)=>a+Object.values(S.goals[x]?.adj||{}).reduce((b,v)=>b+(Number(v?.apo)||0)+(Number(v?.won)||0),0),0);
   return `<div class="card" style="margin-bottom:14px" id="kpi-card"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><h3 style="margin:0">営業KPI <small>アポイント → 契約</small></h3><span style="flex:1"></span>
     <select class="inp" style="width:auto" onchange="S.kpiM=this.value;render()">${ms.map(x=>`<option value="${x}" ${x===m?'selected':''}>${mLabel(x)}${x===curYM()?'（今月）':''}</option>`).join('')}<option value="fy" ${isFy?'selected':''}>${fyLabel(fy)}の合計</option></select></div>
-    <div class="tbl-wrap kpi-tbl" style="border:0"><table><thead><tr><th>担当</th><th class="r">アポ目標</th><th class="r">アポ実績</th><th class="r">達成率</th><th class="r">契約目標</th><th class="r">契約実績</th><th class="r">達成率</th><th class="r">契約率</th></tr></thead><tbody>
-      ${KPI_PEOPLE.map(p=>pRow(p,esc(p),tIn(p,'apo'),tIn(p,'won'),A.by[p],true)).join('')}
-      ${un.apo||un.won?`<tr><td style="color:var(--muted)">担当が未設定</td><td></td><td class="r num">${un.apo}</td><td></td><td></td><td class="r num">${un.won}</td><td></td><td class="r num">${rt(un.won,un.apo)}</td></tr>`:''}
-      ${pRow('','合計',anyT?tot.apo:'—',anyT?tot.won:'—',A.total,false)}
+    <div class="tbl-wrap kpi-tbl" style="border:0"><table><thead><tr><th></th><th class="r">アポ目標</th><th class="r">アポ実績</th><th class="r">達成率</th><th class="r">契約目標</th><th class="r">契約実績</th><th class="r">達成率</th><th class="r">契約率</th></tr></thead><tbody>
+      <tr><td><b>全体</b></td><td class="r">${tIn('apo')}</td><td class="r num">${A.total.apo}</td><td class="r num">${p100(A.total.apo,T.apo)}</td><td class="r">${tIn('won')}</td><td class="r num">${A.total.won}</td><td class="r num">${p100(A.total.won,T.won)}</td><td class="r num"><b>${rt(A.total.won,A.total.apo)}</b></td></tr>
     </tbody></table></div>
     <div class="tbl-wrap kpi-tbl" style="border:0;margin-top:10px"><table><thead><tr><th>集客経路</th><th class="r">アポ実績</th><th class="r">契約実績</th><th class="r">契約率</th></tr></thead><tbody>
       ${KPI_CHANS.map(k=>`<tr><td>${k}</td><td class="r num">${A.ch[k].apo}</td><td class="r num">${A.ch[k].won}</td><td class="r num"><b>${rt(A.ch[k].won,A.ch[k].apo)}</b></td></tr>`).join('')}
@@ -1325,29 +1328,34 @@ function kpiCard(fy){
     <div class="tbl-wrap kpi-tbl" style="border:0;margin-top:10px"><table><thead><tr><th>校</th><th class="r">アポ実績</th><th class="r">契約実績</th><th class="r">契約率</th></tr></thead><tbody>
       ${[...CAMPUSES,''].filter(c=>c||AC[c].apo||AC[c].won).map(c=>`<tr><td${c?'':' style="color:var(--muted)"'}>${c||(adjN?'校が未定（手で足した分を含む）':'校が未定')}</td><td class="r num">${AC[c].apo}</td><td class="r num">${AC[c].won}</td><td class="r num"><b>${rt(AC[c].won,AC[c].apo)}</b></td></tr>`).join('')}
     </tbody></table></div>
-    ${unsetList.length?`<div class="warn" style="margin:12px 0 0">担当が未設定の人が ${unsetList.length}名 います。選ぶと担当別の数字に入ります。
-      <div class="list" style="margin-top:6px">${unsetList.map(c=>`<div class="li"><span class="who" onclick="openCustomer('${c.id}')">${esc(c.name)} <small style="color:var(--faint)">${c.kind==='lead'?'見込み':'生徒'}・${kpiChan(c)}</small></span><select class="inline-sel" onchange="setApoBy('${c.id}',this.value)"><option value="">担当を選ぶ</option>${KPI_PEOPLE.map(p=>`<option>${esc(p)}</option>`).join('')}</select></div>`).join('')}</div></div>`:''}
     ${AC[''].apo||AC[''].won?`<p class="hint" style="margin-top:10px">校が未定の人は、生徒なら所属校、アポイントの人なら「校」か体験日を入れると、校ごとに分かれます。</p>`:''}
     ${isFy?(adjN?`<p class="hint" style="margin-top:10px">手で足した数（${adjN}件）を含みます。直すときは月を選んでください。</p>`:''):`<details style="margin-top:12px" ${adjN?'open':''}><summary style="cursor:pointer;font-size:13px;color:var(--blue)">アプリに登録していない分を手で足す${adjN?`（${adjN}件）`:''}</summary>
-      <div class="tbl-wrap kpi-tbl" style="border:0;margin-top:6px"><table><thead><tr><th>担当</th><th>集客経路</th><th class="r">アポ</th><th class="r">契約</th></tr></thead><tbody>
-        ${KPI_PEOPLE.flatMap(p=>KPI_CHANS.map(k=>`<tr><td>${esc(p)}</td><td>${k}</td><td class="r">${adjIn(p,k,'apo')}</td><td class="r">${adjIn(p,k,'won')}</td></tr>`)).join('')}
+      <div class="tbl-wrap kpi-tbl" style="border:0;margin-top:6px"><table><thead><tr><th>集客経路</th><th class="r">アポ</th><th class="r">契約</th></tr></thead><tbody>
+        ${KPI_CHANS.map(k=>`<tr><td>${k}</td><td class="r">${adjIn(k,'apo')}</td><td class="r">${adjIn(k,'won')}</td></tr>`).join('')}
       </tbody></table></div></details>`}
     <p class="hint" style="margin-top:10px">実績はアポイントタブと生徒の登録から自動で数えます。アポはアポイントタブのアポイント日のうち今日までに済んだ数、契約は契約開始日が今日までの数です。紹介者がいる人、または流入経路が「紹介」の人を紹介、それ以外を自己集客にしています。校は生徒の所属校、アポイントの人は「校」か体験の回の校です（手で足した数は「校が未定」に入ります）。契約率＝その期間の契約実績÷アポ実績です。前の月にアポした人の契約も入るので、100%を超えることがあります。</p></div>`;
 }
 // ---- 校ごとの入学目標と、2ヶ月ごとの重点目標（1〜12月で見る） ----
 // goals[月].enrollBy = {東京校,大阪校}。合計は goals[月].enroll に入れておき、売上・アポの自動計算はその合計を使う
 // goals[奇数月].focus = [{t:大テーマ, n:備考}]（その月と翌月の2ヶ月分・3つまで）
-const FOCUS_MAX=3, hasNum=v=>v!==''&&v!=null;
+// goals[奇数月].skills = [{t:スキル名, n:ねらい}]（運営が生徒に身につけさせたいスキル。2つまで・最初から2枠出す）
+const FOCUS_KINDS={
+  focus:{name:'重点目標',t:'大テーマ',n:'備考',max:3,min:1},
+  skills:{name:'重点スキル',t:'スキル',n:'ねらい（生徒にどうなってほしいか）',max:2,min:2},
+};
+const hasNum=v=>v!==''&&v!=null;
 const campGoal=(m,cp)=>S.goals[m]?.enrollBy?.[cp];
 const campSet=m=>CAMPUSES.some(cp=>hasNum(campGoal(m,cp)));
 const yearMs=y=>Array.from({length:12},(_,i)=>`${y}-${String(i+1).padStart(2,'0')}`);
 // 12月は来年の目標を立てる時期なので、来年を最初に出す
 const goalYear=()=>S.goalCY ?? (S.goalCY=Number(curYM().slice(0,4))+(curYM().slice(5)==='12'?1:0));
-const focusOf=m=>Array.isArray(S.goals[m]?.focus)?S.goals[m].focus:[];
+const focusOf=(m,k)=>Array.isArray(S.goals[m]?.[k])?S.goals[m][k]:[];
 const focusLabel=m=>`${Number(m.slice(5))}・${Number(m.slice(5))+1}月`;
-function focusBtn(m){
-  const f=focusOf(m);
-  return `<button type="button" class="fc-btn ${f.length?'':'empty'}" onclick="openFocus('${m}')">${f.length?`${esc(f[0].t||'（テーマ未入力）')}${f.length>1?` <small>ほか${f.length-1}つ</small>`:''}`:'＋ 重点目標'}</button>`;
+function focusBtn(m,k){
+  const f=focusOf(m,k), K=FOCUS_KINDS[k], nm=x=>esc(x.t||`（${K.t}未入力）`);
+  // 重点目標は1つ目だけ、重点スキルは2つとも見せる
+  const label=!f.length?`＋ ${K.name}`:k==='skills'?f.map(x=>`<span style="display:block">${nm(x)}</span>`).join(''):`${nm(f[0])}${f.length>1?` <small>ほか${f.length-1}つ</small>`:''}`;
+  return `<button type="button" class="fc-btn ${f.length?'':'empty'}" onclick="openFocus('${m}','${k}')">${label}</button>`;
 }
 function campGoalCard(){
   const y=goalYear(), ms=yearMs(y), cm=curYM(), cur=m=>m===cm?'class="cur"':'';
@@ -1356,9 +1364,9 @@ function campGoalCard(){
     <div class="tbl-wrap" style="border:0"><table class="cg-tbl"><thead><tr><th></th>${ms.map(m=>`<th ${cur(m)}>${Number(m.slice(5))}月</th>`).join('')}<th>年間</th></tr></thead><tbody>
       ${CAMPUSES.map((cp,i)=>`<tr><td>${cp}</td>${ms.map(m=>`<td ${cur(m)}><input type="number" min="0" aria-label="${cp} ${Number(m.slice(5))}月の入学目標" value="${esc(campGoal(m,cp)??'')}" placeholder="—" oninput="setCampGoal('${m}','${cp}',this.value)">${m<=cm?`<small>実績 ${goalActual(m,cp).joined}</small>`:''}</td>`).join('')}<td><b class="num" id="cg-y-${i}"></b></td></tr>`).join('')}
       <tr><td>合計</td>${ms.map(m=>`<td ${cur(m)}><b class="num" id="cg-t-${m}"></b></td>`).join('')}<td><b class="num" id="cg-y-all"></b></td></tr>
-      <tr><td>重点目標</td>${ms.filter((_,i)=>i%2===0).map(m=>`<td colspan="2">${focusBtn(m)}</td>`).join('')}<td></td></tr>
+      ${Object.keys(FOCUS_KINDS).map(k=>`<tr><td>${FOCUS_KINDS[k].name}</td>${ms.filter((_,i)=>i%2===0).map(m=>`<td colspan="2">${focusBtn(m,k)}</td>`).join('')}<td></td></tr>`).join('')}
     </tbody></table></div>
-    <p class="hint" style="margin-top:8px">重点目標は2ヶ月ごとに3つまで。押すと大テーマと備考が開きます。</p></div>`;
+    <p class="hint" style="margin-top:8px">重点目標は2ヶ月ごとに3つまで、重点スキル（運営が生徒に身につけてほしいこと）は2つまで。押すと中身が開きます。</p></div>`;
 }
 function updCampCells(){
   const ms=yearMs(goalYear()), set=(id,h)=>{ const el=document.getElementById(id); if(el) el.textContent=h; }, n=v=>Number(v)||0;
@@ -1381,46 +1389,41 @@ function enrollCell(m){
   return `<b class="num">${S.goals[m].enroll}名</b><small style="display:block;font-size:10px;color:var(--muted)">${CAMPUSES.map(cp=>`${cp.replace('校','')} ${campGoal(m,cp)??0}`).join('・')}</small>`;
 }
 let focusD=null;
-function openFocus(m){
-  const f=focusOf(m).map(x=>({t:x.t||'',n:x.n||''}));
-  focusD={m,items:f.length?f:[{t:'',n:''}]};
+function openFocus(m,k){
+  const K=FOCUS_KINDS[k], items=focusOf(m,k).map(x=>({t:x.t||'',n:x.n||''}));
+  while(items.length<K.min) items.push({t:'',n:''});
+  focusD={m,k,items};
   document.getElementById('modal-root').innerHTML=`<div class="modal-bg" onmousedown="if(event.target===this)this._d=1" onclick="if(event.target===this&&this._d)closeModal()"><div class="modal" style="max-width:560px">
-    <div class="modal-h"><h3>${m.slice(0,4)}年 ${focusLabel(m)}の重点目標</h3><button class="icon-btn" aria-label="閉じる" onclick="closeModal()">✕</button></div>
+    <div class="modal-h"><h3>${m.slice(0,4)}年 ${focusLabel(m)}の${K.name}</h3><button class="icon-btn" aria-label="閉じる" onclick="closeModal()">✕</button></div>
+    ${k==='skills'?`<datalist id="fc-skills">${SKILLS.map(x=>`<option value="${esc(x.name)}">${esc(x.area)}</option>`).join('')}</datalist>`:''}
     <div class="modal-b" id="fc-list"></div>
     <div class="modal-f"><div class="r"><button class="btn" onclick="closeModal()">キャンセル</button><button class="btn primary" onclick="saveFocus()">保存する</button></div></div>
   </div></div>`;
   drawFocus();
 }
 function drawFocus(){
-  const L=focusD.items;
-  document.getElementById('fc-list').innerHTML=L.map((x,i)=>`<div class="fc-item"><div style="display:flex;align-items:center;justify-content:space-between"><b>重点目標 ${i+1}</b>${L.length>1||x.t||x.n?`<button class="btn ghost sm" onclick="delFocus(${i})">消す</button>`:''}</div>
-      <div class="fl" style="margin-top:8px"><label>大テーマ</label><input class="inp" id="fc-t-${i}" value="${esc(x.t)}" oninput="focusD.items[${i}].t=this.value"></div>
-      <div class="fl" style="margin-top:8px"><label>備考</label><textarea class="inp" id="fc-n-${i}" oninput="focusD.items[${i}].n=this.value">${esc(x.n)}</textarea></div></div>`).join('')
-    +(L.length<FOCUS_MAX?`<button class="btn" style="margin-top:14px;width:100%;justify-content:center" onclick="addFocus()">＋ 重点目標を追加（あと${FOCUS_MAX-L.length}つ）</button>`:'');
+  const L=focusD.items, K=FOCUS_KINDS[focusD.k], sk=focusD.k==='skills';
+  document.getElementById('fc-list').innerHTML=L.map((x,i)=>`<div class="fc-item"><div style="display:flex;align-items:center;justify-content:space-between"><b>${K.name} ${i+1}</b>${L.length>K.min||x.t||x.n?`<button class="btn ghost sm" onclick="delFocus(${i})">消す</button>`:''}</div>
+      <div class="fl" style="margin-top:8px"><label for="fc-t-${i}">${K.t}</label><input class="inp" id="fc-t-${i}" value="${esc(x.t)}" ${sk?'list="fc-skills" placeholder="スキル評価の12項目から選ぶか、自由に入力"':''} oninput="focusD.items[${i}].t=this.value"></div>
+      <div class="fl" style="margin-top:8px"><label for="fc-n-${i}">${K.n}</label><textarea class="inp" id="fc-n-${i}" oninput="focusD.items[${i}].n=this.value">${esc(x.n)}</textarea></div></div>`).join('')
+    +(L.length<K.max?`<button class="btn" style="margin-top:14px;width:100%;justify-content:center" onclick="addFocus()">＋ ${K.name}を追加（あと${K.max-L.length}つ）</button>`:'');
 }
-function addFocus(){ if(focusD.items.length>=FOCUS_MAX) return; focusD.items.push({t:'',n:''}); drawFocus(); document.getElementById('fc-t-'+(focusD.items.length-1)).focus(); }
-function delFocus(i){ focusD.items.splice(i,1); if(!focusD.items.length) focusD.items.push({t:'',n:''}); drawFocus(); }
+function addFocus(){ if(focusD.items.length>=FOCUS_KINDS[focusD.k].max) return; focusD.items.push({t:'',n:''}); drawFocus(); document.getElementById('fc-t-'+(focusD.items.length-1)).focus(); }
+function delFocus(i){ focusD.items.splice(i,1); while(focusD.items.length<FOCUS_KINDS[focusD.k].min) focusD.items.push({t:'',n:''}); drawFocus(); }
 async function saveFocus(){
-  const {m}=focusD, items=focusD.items.map(x=>({t:x.t.trim(),n:x.n.trim()})).filter(x=>x.t||x.n), before=S.goals[m], g={...(before||{})};
-  if(items.length) g.focus=items; else delete g.focus;
+  const {m,k}=focusD, items=focusD.items.map(x=>({t:x.t.trim(),n:x.n.trim()})).filter(x=>x.t||x.n), before=S.goals[m], g={...(before||{})};
+  if(items.length) g[k]=items; else delete g[k];
   S.goals[m]=g;
   // 保存できなかったときは元に戻し、書いた内容が消えないように画面は開いたままにする
   try{ await Store.saveSetting('goals'); }catch(e){ if(before) S.goals[m]=before; else delete S.goals[m]; return toast('保存に失敗しました：'+e.message,true); }
-  toast('重点目標を保存しました'); closeModal(); render();
+  toast(FOCUS_KINDS[k].name+'を保存しました'); closeModal(); render();
 }
 let kpiTimer;
-function setKpi(m,group,key,f,v){
-  const g=S.goals[m]={...(S.goals[m]||{})}, o=g[group]={...(g[group]||{})}, x=o[key]={...(o[key]||{})};
-  if(v==='') delete x[f]; else x[f]=Math.max(0,Number(v)||0);
-  if(!Object.keys(x).length) delete o[key];
+function setKpi(m,group,suffix,f,v){
+  S.goals[m]=kpiPut(S.goals[m]||{},group,suffix,f,v);
   const c=document.getElementById('kpi-card'); if(c){ c.outerHTML=kpiCard(S.goalFY); } updGoalCells();
   clearTimeout(kpiTimer);
   kpiTimer=setTimeout(async()=>{ try{ await Store.saveSetting('goals'); toast('目標を保存しました'); }catch(e){ toast('保存に失敗しました：'+e.message,true); } },500);
-}
-async function setApoBy(id,v){
-  if(!v) return;
-  const c=clone(byId(id)); c.apoBy=v;
-  await run(()=>Store.saveCustomer(c),'担当を設定しました'); render();
 }
 function viewGoals(){
   const fy=S.goalFY, ms=fyMonths(fy), cm=curYM();
@@ -2191,6 +2194,7 @@ function referralFee(n){
 const rfNorm = s => String(s||'').replace(/[\s　]/g,'');
 // 運営本人の紹介は紹介FEEの対象外（紹介者欄の名前はそのまま残す）
 const RF_OPERATORS=['岡部真','真','石田雄太','雄太'];
+const RF_OPERATORS_FULL=['岡部 真','石田 雄太'];
 const rfIsOperator = name => RF_OPERATORS.includes(rfNorm(name));
 // 計算基準日：'end'＝月末、数字＝その日（その月に無い日は月末）。この日を過ぎるとその月を確定できる（人数は決済の有無で数える）
 function rfBaseDate(ym,baseDay){
@@ -2296,6 +2300,7 @@ async function rfPromote(){
 async function rfLinkCustomer(rec){
   const name=(rec.referrer||'').trim();
   if(!name){ rec.referrer=''; delete rec.referrerId; return true; }
+  delete rec.noReferrer;
   if(rfNorm(name)===rfNorm(rec.name)){ toast('本人を紹介者にはできません',true); return false; }
   if(rfIsOperator(name)){ delete rec.referrerId; return true; }
   if(!rfByName(name)) await saveReferral(R=>{ if(!R.referrers.some(r=>rfNorm(r.name)===rfNorm(name))) R.referrers.push(rfNew(name)); });
@@ -2308,6 +2313,33 @@ function rfImpactRows(rec){
   return b.map((x,i)=>[x,a[i]]).filter(([x,o])=>x.fee!==o.fee).map(([x,o])=>[`紹介FEE：${x.name}（今月${x.payable||rfPromotions(S.marketing.keyman,[x]).length?'':'・試算'}）`,yen(o.fee),yen(x.fee),x.fee-o.fee]);
 }
 
+// 紹介者が入っていない人（在籍・休止中の生徒と、見送り以外の見込み客）。旧ラボからの移行など売上に含めない人は紹介FEEの対象外なので出さない
+const rfNoRef = c => !c.noSales && !String(c.referrer||'').trim() && (c.kind==='lead' ? stageOf(c)!=='見送り' : c.status!=='契約終了');
+function rfNoRefCard(){
+  const admin=rfAdmin(), rank=c=>(c.kind==='lead'?2:0)+(c.source==='紹介'?0:1);
+  const all=S.customers.filter(rfNoRef), L=all.filter(c=>!c.noReferrer).sort((a,b)=>rank(a)-rank(b)||(b.startDate||b.orientDate||'').localeCompare(a.startDate||a.orientDate||'')), none=all.filter(c=>c.noReferrer);
+  if(!L.length && !none.length) return '';
+  const names=[...new Set([...RF_OPERATORS_FULL,...S.referral.referrers.map(x=>x.name),...S.customers.map(x=>x.name)].filter(Boolean))];
+  const tag=c=>`${c.kind==='lead'?'見込み':'生徒'}${c.source?`・${esc(c.source)}`:''}`;
+  return `<div class="card" id="rf-noref" style="margin-bottom:14px"><h3>紹介者が入っていない人 <small>${L.length}名</small></h3>
+    ${L.length?`<p class="hint" style="margin:4px 0 6px">紹介者を入れると紹介FEEの計算に入ります。紹介ではない人は「紹介なし」を押すと、この一覧から消えます。</p>
+    <datalist id="rf-names">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+    <div class="list">${L.map(c=>`<div class="li" style="flex-wrap:wrap;gap:8px"><span class="who" style="flex:1 1 180px" onclick="openCustomer('${c.id}')">${esc(c.name)} <small style="color:var(--faint)">${tag(c)}</small></span>
+      ${admin?`<span style="display:flex;gap:6px;align-items:center"><input class="inp" style="width:150px" list="rf-names" id="rf-in-${c.id}" aria-label="${esc(c.name)}の紹介者" placeholder="紹介者の名前"><button class="btn sm primary" onclick="rfSetReferrer('${c.id}')">登録</button><button class="btn sm" onclick="rfSetNone('${c.id}',true)">紹介なし</button></span>`:''}</div>`).join('')}</div>`:'<p class="hint" style="margin-top:4px">全員入っています。</p>'}
+    ${none.length?`<details style="margin-top:10px"><summary style="cursor:pointer;font-size:13px;color:var(--blue)">「紹介なし」にした人（${none.length}名）</summary><div class="list" style="margin-top:6px">${none.map(c=>`<div class="li"><span class="who" onclick="openCustomer('${c.id}')">${esc(c.name)} <small style="color:var(--faint)">${tag(c)}</small></span>${admin?`<button class="btn sm" onclick="rfSetNone('${c.id}',false)">一覧に戻す</button>`:''}</div>`).join('')}</div></details>`:''}</div>`;
+}
+async function rfSetReferrer(id){
+  const name=document.getElementById('rf-in-'+id).value.trim(); if(!name) return toast('紹介者の名前を入れてください',true);
+  const c=clone(byId(id)); c.referrer=name;
+  if(!(await rfLinkCustomer(c))) return;
+  const rows=c.kind==='lead'?[]:rfImpactRows(c);
+  if(rows.length && !(await confirmMoney(`${c.name}さんの紹介者を ${c.referrer} に`,rows,''))) return;
+  await run(()=>Store.saveCustomer(c),`${c.name}さんの紹介者を登録しました`); await rfPromote(); render();
+}
+async function rfSetNone(id,on){
+  const c=clone(byId(id)); if(on) c.noReferrer=true; else delete c.noReferrer;
+  await run(()=>Store.saveCustomer(c),on?'「紹介なし」にしました':'一覧に戻しました'); render();
+}
 function viewReferral(){
   if(S.admin==='unset') return rfSetupCard();
   if(S.rfDetail && rfById(S.rfDetail)) return viewRfDetail(S.rfDetail);
@@ -2324,6 +2356,7 @@ function viewReferral(){
     ${admin?`<button class="btn primary" onclick="rfAdd()">＋ 紹介者を追加</button>`:''}</div>
   ${admin?'':'<div class="warn" style="margin:0 0 12px">閲覧のみです。紹介者・承認・確定・支払状況を変更できるのは管理者だけです。</div>'}
   ${unlinked.length?`<div class="warn" style="margin:0 0 12px">⚠ 紹介者の紐づけが済んでいない生徒が ${unlinked.length}名 います（管理者のログイン時に自動で紐づきます）。</div>`:''}
+  ${rfNoRefCard()}
   <div class="toolbar">
     <button class="btn sm" onclick="rfMove(-1)">‹ 前月</button>
     <input class="inp" type="month" value="${ym}" max="${cur}" onchange="if(this.value){S.rfMonth=this.value;render()}">
@@ -2851,10 +2884,9 @@ function drawForm(){
         <div class="fl w2"><label>休止期間</label><div id="pause-rows"></div></div>
       </div><div id="status-warn"></div></div>
       <div class="sec"><div class="sec-t">手続き</div><div class="checkrow">${CHECKS.map(([k,l])=>`<label class="cbox ${c.checks[k]?'on':''}"><input type="checkbox" id="f-ck-${k}" ${c.checks[k]?'checked':''} onchange="this.parentNode.classList.toggle('on',this.checked)"> ${l}</label>`).join('')}</div></div>`:''}
-      <div class="sec"><div class="sec-t">紹介・流入・担当</div><div class="fg">
+      <div class="sec"><div class="sec-t">紹介・流入</div><div class="fg">
         <div class="fl"><label>紹介者</label><input class="inp" id="f-referrer" list="ref-list" value="${esc(c.referrer||'')}" placeholder="名前を入力（生徒から候補表示）" ${S.admin==='no'?'disabled':''}><datalist id="ref-list">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>${S.admin==='no'?'<div class="hint">紹介者を変更できるのは管理者だけです</div>':''}</div>
         <div class="fl"><label>流入経路</label>${sel('f-source',sources,c.source,'—')}<div class="hint">紹介者がいるか「紹介」なら紹介、それ以外は自己集客として数えます</div></div>
-        <div class="fl"><label>アポした人（担当）</label>${sel('f-apoBy',KPI_PEOPLE,c.apoBy,'未設定')}</div>
       </div></div>
       <div class="sec"><div class="sec-t">備考</div><textarea class="inp" id="f-note" placeholder="目標、悩み、面談メモなど">${esc(c.note||'')}</textarea></div>
     </div>
@@ -3000,7 +3032,7 @@ function onStatus(){
 function readForm(){
   const v=id=>{const e=document.getElementById(id); return e?e.value.trim():undefined;};
   const set=(k,val)=>{ if(val!==undefined) D[k]=val; };
-  ['name','kana','gender','company','industry','jobTitle','age','experience','email','payEmail','referrer','source','apoBy','note','stage','orientDate','orientTime','interviewDate','campus','cohort','status','startDate','endDate','payMethod'].forEach(k=>set(k,v('f-'+k)));
+  ['name','kana','gender','company','industry','jobTitle','age','experience','email','payEmail','referrer','source','note','stage','orientDate','orientTime','interviewDate','campus','cohort','status','startDate','endDate','payMethod'].forEach(k=>set(k,v('f-'+k)));
   if(document.getElementById('f-plan-base')){ const b=readPlan('base'),o=readPlan('option'),e=readPlan('entry');
     D.plan={baseId:b.id,baseName:b.name,base:b.amount,advisor:o.on,optId:o.id,optName:o.name,advisorFee:o.amount,entryId:e.id,entryName:e.name,entryFee:e.amount}; }
   const ns=document.getElementById('f-noSales'); if(ns) D.noSales=ns.checked;
@@ -3060,10 +3092,10 @@ function demoSeed(){
     mk({name:'鈴木 美咲',kana:'すずき みさき',gender:'女性',industry:'保険',cohort:'k0',status:'契約中',startDate:'2026-05-12',clubs:['cb2'],referrer:'佐藤 健太',source:'紹介',plan:{baseId:'pb1',baseName:'1期生特別価格',base:22000,advisor:true,optId:'po1',optName:'顧問',advisorFee:55000,entryFee:0},orientDate:'2026-04-28'}),
     mk({name:'高橋 翔',kana:'たかはし しょう',gender:'男性',industry:'人材',cohort:'k0',status:'休止中',startDate:'2026-05-12',pauses:[{from:'2026-08',to:''}],clubs:['cb3'],source:'Instagram'}),
     mk({name:'田中 優子',kana:'たなか ゆうこ',gender:'女性',industry:'IT・SaaS',cohort:'k0',status:'契約終了',startDate:'2026-05-12',endDate:'2026-07-31',source:'イベント'}),
-    mk({name:'伊藤 大輝',kana:'いとう だいき',gender:'男性',industry:'保険',cohort:'k1',status:'契約中',startDate:'2026-11-10',clubs:['cb1'],referrer:'鈴木 美咲',source:'紹介',apoBy:'岡部 真',checks:{contract:true,payment:false,line:true},orientDate:'2026-11-02'}),
-    mk({name:'渡辺 さくら',kana:'わたなべ さくら',gender:'女性',industry:'広告・メディア',cohort:'k1',status:'契約中',startDate:'2026-11-10',source:'LP・Web',apoBy:'石田 雄太',checks:{contract:false,payment:false,line:true},orientDate:'2026-09-18'}),
-    {kind:'lead',id:uid(),name:'山本 拓也',gender:'男性',industry:'不動産賃貸',stage:'',orientDate:'2026-09-30',orientTime:'19:00',referrer:'佐藤 健太',source:'紹介',apoBy:'岡部 真',checks:{},clubs:[],pauses:[]},
-    {kind:'lead',id:uid(),name:'中村 彩',gender:'女性',industry:'人材',stage:'',orientDate:'2026-09-20',source:'Instagram',apoBy:'石田 雄太',checks:{},clubs:[],pauses:[]},
+    mk({name:'伊藤 大輝',kana:'いとう だいき',gender:'男性',industry:'保険',cohort:'k1',status:'契約中',startDate:'2026-11-10',clubs:['cb1'],referrer:'鈴木 美咲',source:'紹介',checks:{contract:true,payment:false,line:true},orientDate:'2026-11-02'}),
+    mk({name:'渡辺 さくら',kana:'わたなべ さくら',gender:'女性',industry:'広告・メディア',cohort:'k1',status:'契約中',startDate:'2026-11-10',source:'LP・Web',checks:{contract:false,payment:false,line:true},orientDate:'2026-09-18'}),
+    {kind:'lead',id:uid(),name:'山本 拓也',gender:'男性',industry:'不動産賃貸',stage:'',orientDate:'2026-09-30',orientTime:'19:00',referrer:'佐藤 健太',source:'紹介',checks:{},clubs:[],pauses:[]},
+    {kind:'lead',id:uid(),name:'中村 彩',gender:'女性',industry:'人材',stage:'',orientDate:'2026-09-20',source:'Instagram',checks:{},clubs:[],pauses:[]},
     {kind:'lead',id:uid(),name:'小林 誠',gender:'男性',industry:'金融',stage:'',orientDate:'2026-10-03',orientTime:'20:00',source:'X',checks:{},clubs:[],pauses:[]},
   ];
   const rfDemo=(ref,n)=>{ for(let i=1;i<=n;i++) cs.push(mk({name:`${ref[0]}紹介 生徒${String(i).padStart(2,'0')}`,industry:'保険',cohort:'k1',status:'契約中',startDate:'2026-06-01',referrer:ref,source:'紹介'})); };
