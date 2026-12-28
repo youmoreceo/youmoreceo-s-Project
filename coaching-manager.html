@@ -2026,7 +2026,7 @@ function openCustomerDetail(id){
         <div class="info-row"><span class="info-label">フロント</span><span>${[c.frontHasInvoice?'📄 請求書':'',c.frontIsCard?'💳 カード':''].filter(Boolean).join('　')||'—'}</span></div>
         <div class="info-row"><span class="info-label">長期1on1</span><span>${[c.longtermHasInvoice?'📄 請求書':'',c.longtermIsCard?'💳 カード':''].filter(Boolean).join('　')||'—'}</span></div>`
         :`<div class="info-row"><span class="info-label">請求・決済</span><span>${[c.hasInvoice?'📄 請求書':'',c.isCard?'💳 カード':''].filter(Boolean).join('　')||'—'}</span></div>`}
-        ${c.freeeInvoice?`<div class="info-row"><span class="info-label">freee請求書</span><span>作る（${esc(c.billTo||c.name||'')}${c.cardFee?'・手数料5%込み':''}）</span></div>`:''}
+        ${c.freeeInvoice?`<div class="info-row"><span class="info-label">freee請求書</span><span>作る（${esc(c.billTo||c.name||'')}）</span></div>`:''}
         <div class="info-row"><span class="info-label">合計支払</span><span class="fw-500">${fmtY(total)}</span></div>
       </div>
     </div>
@@ -2442,9 +2442,7 @@ function openModal(type, data){
         </label>
         <div style="font-size:11px;color:var(--text3);margin:4px 0 10px">チェックして保存し、Claudeに「請求書作って」と送ると請求書ができます。送付は自分で行います。コーチング（フロント・長期）だけが対象です。</div>
         <div class="form-group" style="margin-bottom:8px"><label>請求先の名前（会社あてのとき。空なら氏名）</label><input id="f-bill-to" value="${esc(c.billTo||'')}" placeholder="例: 株式会社〇〇"></div>
-        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px">
-          <input type="checkbox" id="f-card-fee" ${c.cardFee?'checked':''} style="width:auto">カード手数料5%を上乗せする
-        </label>
+        <div style="font-size:11px;color:var(--text3)">金額は税込で入力します。「💳 カード決済」にチェックがあると、税抜価格の15%増し（税10%＋手数料5%）で請求書を作ります。例：税込330,000円 → 345,000円</div>
       </div>
       <div class="form-group"><label>Google Sheets ID <span style="font-size:11px;font-weight:400;color:var(--text3)">（セッション管理 → Sheets連携用）</span></label><input id="f-spreadsheet-id" value="${esc(c.spreadsheetId||'')}" placeholder="スプレッドシートのID（URLの /d/〜/edit の間の文字列）"></div>
     </div>
@@ -2823,7 +2821,6 @@ async function saveCustomer(){
     spreadsheetId:document.getElementById('f-spreadsheet-id')?.value.trim()||'',
     freeeInvoice:document.getElementById('f-freee-invoice')?.checked||false,
     billTo:document.getElementById('f-bill-to')?.value.trim()||'',
-    cardFee:document.getElementById('f-card-fee')?.checked||false,
     createdAt:editingId?(db.customers.find(c=>c.id===editingId)?.createdAt||new Date().toISOString()):new Date().toISOString(),
   };
   const {error}=await sb.from('customers').upsert({id, data:obj});
