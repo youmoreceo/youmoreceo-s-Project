@@ -217,7 +217,7 @@ tr.undecided td:first-child{box-shadow:inset 3px 0 0 var(--amber)}
 .modal-h h3{font-size:17px;color:var(--heading)}
 .modal-b{padding:6px 22px 20px}
 .modal-f{display:flex;justify-content:space-between;gap:8px;padding:14px 22px;border-top:1px solid var(--rule);flex-wrap:wrap}
-.modal-f .r{display:flex;gap:8px;margin-left:auto}
+.modal-f .r{flex-wrap:wrap;display:flex;gap:8px;margin-left:auto}
 .sec{padding-top:16px}
 .sec-t{font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.08em;margin-bottom:10px;display:flex;align-items:center;gap:8px}
 .sec-t::after{content:"";flex:1;height:1px;background:var(--rule)}
@@ -2283,6 +2283,12 @@ async function rfLinkAll(){
     if(S.view==='referral') render();
   }catch(e){ console.error(e); }
 }
+// キーマン一覧からサポートメンバー一覧へ移す（すでにいる人は重複させない）
+function rfToSupport(M,k,today){
+  const ex=M.support.find(m=>rfNorm(m.name)===rfNorm(k.name));
+  if(ex){ ex.keymanAt=k.addedAt||''; ex.movedAt=today; } else M.support.push({...k,id:uid(),keymanAt:k.addedAt||'',movedAt:today,addedAt:today});
+  M.keyman=M.keyman.filter(x=>x.id!==k.id);
+}
 // キーマンの在籍紹介が6人以上になったら、サポートメンバーへ移して承認する。人数が減っても戻さない（報酬が0円になるだけ）
 async function rfPromote(){
   const hits=rfPromotions(S.marketing.keyman,rfComputeMonth(curYM(),rfCtx()).rows);
@@ -2294,8 +2300,7 @@ async function rfPromote(){
     rfLog(R,'サポートメンバーへ自動で移動',k.name);
   }));
   const M=S.marketing;
-  hits.forEach(k=>{ const ex=M.support.find(m=>rfNorm(m.name)===rfNorm(k.name)); if(ex){ ex.keymanAt=k.addedAt||''; ex.movedAt=today; } else M.support.push({...k,id:uid(),keymanAt:k.addedAt||'',movedAt:today,addedAt:today}); });
-  M.keyman=M.keyman.filter(k=>!hits.includes(k));
+  hits.forEach(k=>rfToSupport(M,k,today));
   await run(()=>Store.saveSetting('marketing'),`${names}さんがサポートメンバーになりました`);
 }
 // 生徒の保存時：入力された名前を紹介者IDに変換（なければ新しい紹介者を作る）
@@ -2537,7 +2542,7 @@ function viewMarketing(){
     body=`${km?`<div class="toolbar"><div class="seg">${[['','全員'],...KEYMAN_OWNERS.map(o=>[o,o])].map(([v,l])=>`<button class="${own===v?'on':''}" onclick="S.mkOwner='${v}';render()">${l}<span class="n">${M[t].filter(x=>!v||x.owner===v).length}</span></button>`).join('')}</div></div>`:''}
     <div class="tbl-wrap"><table><thead><tr><th>名前</th>${km?'<th>担当</th>':''}<th>業種</th><th class="r">紹介数</th><th class="r">契約</th><th class="r">契約率</th>${t==='support'?'<th class="r">今月の報酬</th>':''}<th>登録日</th><th>備考</th><th></th></tr></thead><tbody>
       ${rows.length?rows.map(x=>`<tr class="row" onclick="openMk('${t}','${x.id}')"><td><span class="nm">${esc(x.name)}</span></td>${km?`<td><span class="badge ${x.owner===KEYMAN_OWNERS[0]?'b-blue':'b-pause'}">${esc(x.owner||'未設定')}</span></td>`:''}<td>${esc(x.industry)||'—'}</td>${(v=>`<td class="r num">${v.all}名${convRest(v)?`<small>${convRest(v)}</small>`:''}</td><td class="r num">${v.won}名</td><td class="r num">${convRate(v)}</td>`)(rfConvByName(x.name))}${t==='support'?`<td class="r num"><b>${yen(rfMemberRow(x.name)?.fee)}</b><small>在籍 ${rfMemberRow(x.name)?.count||0}人${rfMemberRow(x.name)?.fee&&!rfMemberRow(x.name)?.payable?'・未承認':''}</small></td>`:''}<td class="num">${fmtDate(x.addedAt)}</td><td class="wrap" style="color:var(--muted);max-width:320px">${esc((x.note||'').slice(0,60))}</td><td class="r" style="width:40px"><button class="icon-btn" title="削除" onclick="event.stopPropagation();delMkRow('${t}','${x.id}')">🗑</button></td></tr>`).join(''):`<tr><td colspan="10"><div class="empty">まだ登録がありません</div></td></tr>`}
-    </tbody></table></div><p class="hint" style="margin-top:8px">${t==='support'?`今月の報酬は紹介FEEのルールで自動計算します（利益管理に反映）。`:''}紹介数＝生徒・見込み客の「紹介者」欄にこの名前が入っている人数（自動）。契約率＝契約した人÷紹介した人（検討中・見送りも紹介に含む）。${t==='candidates'?'候補の詳細から「キーマンに昇格」でキーマンへ移せます。':''}${t==='keyman'?'在籍の紹介が6人以上になると、自動でサポートメンバーへ移ります。':''}</p>`;
+    </tbody></table></div><p class="hint" style="margin-top:8px">${t==='support'?`今月の報酬は紹介FEEのルールで自動計算します（利益管理に反映）。`:''}紹介数＝生徒・見込み客の「紹介者」欄にこの名前が入っている人数（自動）。契約率＝契約した人÷紹介した人（検討中・見送りも紹介に含む）。${t==='candidates'?'候補の詳細から「キーマンに昇格」でキーマンへ移せます。':''}${t==='keyman'?'在籍の紹介が6人以上になると、自動でサポートメンバーへ移ります。6人になる前でも、詳細の「サポートメンバーに昇格」で移せます。':''}</p>`;
   }
   if(t==='seminars'){
     const rows=[...M.seminars].sort((a,b)=>(b.date||'9999').localeCompare(a.date||'9999'));
@@ -2611,7 +2616,7 @@ function openMk(key,id){
   document.getElementById('modal-root').innerHTML=`<div class="modal-bg" onmousedown="if(event.target===this)this._d=1" onclick="if(event.target===this&&this._d)closeMk()"><div class="modal" style="max-width:680px">
     <div class="modal-h"><h3>${id?esc(x.name||x.host):title+'を追加'}</h3><button class="icon-btn" onclick="closeMk()">✕</button></div>
     <div class="modal-b" style="padding-top:16px">${fields}</div>
-    <div class="modal-f">${id?`<button class="btn danger" onclick="delMk()">削除</button>`:'<span></span>'}<div class="r">${key==='candidates'&&id?`<button class="btn accent" onclick="promoteMk()">キーマンに昇格 →</button>`:''}<button class="btn" onclick="closeMk()">キャンセル</button><button class="btn primary" onclick="saveMk()">保存</button></div></div>
+    <div class="modal-f">${id?`<button class="btn danger" onclick="delMk()">削除</button>`:'<span></span>'}<div class="r">${key==='candidates'&&id?`<button class="btn accent" onclick="promoteMk()">キーマンに昇格 →</button>`:''}${key==='keyman'&&id&&rfAdmin()?`<button class="btn accent" onclick="promoteSupport()">サポートメンバーに昇格 →</button>`:''}<button class="btn" onclick="closeMk()">キャンセル</button><button class="btn primary" onclick="saveMk()">保存</button></div></div>
   </div></div>`;
   setTimeout(()=>document.querySelector('#modal-root input')?.focus(),30);
 }
@@ -2640,6 +2645,23 @@ async function promoteMk(){
   S.marketing.candidates=S.marketing.candidates.filter(x=>x.id!==rec.id);
   S.marketing.keyman.push(rec);
   await run(()=>Store.saveSetting('marketing'),`${rec.name}さんをキーマンにしました`); closeMk(); S.mkTab='keyman'; render();
+}
+// キーマン → サポートメンバーへ手動で移す。自動の昇格と同じく紹介FEEも承認する（6人未満の間は0円）
+async function promoteSupport(){
+  const v=id=>document.getElementById('mk-'+id)?.value.trim();
+  const rec={...MKD, name:v('name'), owner:v('owner'), industry:v('industry'), addedAt:v('addedAt'), note:document.getElementById('mk-note').value};
+  delete rec._key; if(!rec.name) return toast('名前を入力してください',true);
+  if(rfIsOperator(rec.name)) return toast('運営本人は紹介FEEの対象外です',true);
+  const fee=rfMemberRow(rec.name)?.fee||0, today=todayStr();
+  if(!confirm(`${rec.name}さんをサポートメンバーに昇格しますか？\n紹介FEEも承認済みになります（今月 ${yen(fee)}。在籍の紹介が6人になるまでは0円です）。`)) return;
+  await saveReferral(R=>{
+    let a=R.referrers.find(r=>rfNorm(r.name)===rfNorm(rec.name));
+    if(!a){ a=rfNew(rec.name); R.referrers.push(a); R.removed=(R.removed||[]).filter(n=>n!==rfNorm(rec.name)); }
+    if(!a.approved){ a.approved=true; a.payable=true; a.approvedAt=today; }
+    rfLog(R,'サポートメンバーに昇格',rec.name);
+  });
+  rfToSupport(S.marketing,rec,today);
+  await run(()=>Store.saveSetting('marketing'),`${rec.name}さんをサポートメンバーにしました`); closeMk(); S.mkTab='support'; render();
 }
 // 一覧の🗑から直接削除
 async function delMkRow(key,id){
